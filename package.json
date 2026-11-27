@@ -1,0 +1,15 @@
+{
+  "name": "lms-pembelajaran-bahasa-arab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check public/js/logic.js && node --check public/js/state.js && node --check public/js/dashboard.js && node --check public/js/posterStudio.js && node --check public/js/gameVillage.js && node --check public/js/villageMap.js && node --check public/js/gameArena.js && node --check public/js/classroom.js && node --check public/js/tools.js && node --check public/js/admin.js && node --check public/js/app.js",
+    "lint": "node --check server.js && node --check public/js/logic.js && node --check public/js/state.js && node --check public/js/dashboard.js && node --check public/js/posterStudio.js && node --check public/js/gameVillage.js && node --check public/js/villageMap.js && node --check public/js/gameArena.js && node --check public/js/classroom.js && node --check public/js/tools.js && node --check public/js/admin.js && node --check public/js/app.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="sky">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Baitul 'Arabiyyah MIMHa — Media Pembelajaran Bahasa Arab Interaktif</title>
+  <meta name="description" content="Media Pembelajaran Bahasa Arab Interaktif">
+  <meta property="og:title" content="Baitul 'Arabiyyah MIMHa">
+  <meta property="og:description" content="Media Pembelajaran Bahasa Arab Interaktif">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=JetBrains+Mono:wght@500;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div id="bgfx" aria-hidden="true"></div>
+
+  <!-- ================= TOP BAR (3-ZONE) ================= -->
+  <header class="topbar">
+    <div class="topbar-in">
+      <button type="button" class="brand-wordmark" id="nav-brand-title" onclick="window.app.switchView('dashboard')">
+        Baitul 'Arabiyyah MIMHa
+      </button>
+
+      <nav class="topnav" aria-label="Navigasi utama">
+        <button type="button" class="topnav-link on" data-view="dashboard" onclick="window.app.switchView('dashboard')">Beranda</button>
+        <button type="button" class="topnav-link" data-view="game" onclick="window.app.openGameArena(false)">Arena Game</button>
+        <button type="button" class="topnav-link" data-view="mufrodat" onclick="window.app.switchView('mufrodat')">Mufrodat</button>
+        <button type="button" class="topnav-link" data-view="bioskop" onclick="window.app.switchView('bioskop')">Bioskop</button>
+        <button type="button" class="topnav-link" data-view="spinner" onclick="window.app.switchView('spinner')">Roda Acak</button>
+        <button type="button" class="topnav-link" data-view="poster" onclick="window.app.switchView('poster')">Studio Poster</button>
+      </nav>
+
+      <div class="top-actions">
+        <button type="button" class="btn-set" onclick="window.app.openModal('modal-settings')">
+          <i class="fas fa-sliders" aria-hidden="true"></i>
+          <span>Pengaturan</span>
+        </button>
+        <button type="button" class="btn-menu-mob" onclick="window.app.toggleMobileMenu()" aria-label="Buka menu navigasi">
+          <i class="fas fa-bars" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+
+    <div id="mobile-nav-drawer" class="mobile-drawer" aria-label="Menu seluler">
+      <button type="button" onclick="window.app.switchView('dashboard')">Beranda</button>
+      <button type="button" onclick="window.app.openGameArena(false)">Benteng Hikmah (Game)</button>
+      <button type="button" onclick="window.app.switchView('mufrodat')">Bank Mufrodat</button>
+      <button type="button" onclick="window.app.switchView('bioskop')">Bioskop Mini</button>
+      <button type="button" onclick="window.app.switchView('spinner')">Roda Acak &amp; Kelompok</button>
+      <button type="button" onclick="window.app.switchView('poster')">Studio Poster &amp; Banner</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= DASHBOARD ================= -->
+    <div id="view-dashboard" class="view stack">
+      <!-- HERO COVER -->
+      <section class="hero-cover" aria-label="Sampul Utama">
+        <div class="hero-left">
+          <!-- Animated Welcome Ticker Ribbon -->
+          <div class="welcome-marquee" aria-label="Animasi sambutan selamat datang">
+            <div class="welcome-track">
+              <span>أَهْلاً وَسَهْلاً بِكُمْ</span>
+              <span aria-hidden="true">·</span>
+              <span>Selamat Datang di Baitul 'Arabiyyah</span>
+              <span aria-hidden="true">·</span>
+              <span>مَرْحَبًا يَا طُلَّابَ العِلْمِ</span>
+              <span aria-hidden="true">·</span>
+              <span>Belajar Bahasa Arab Jadi Seru</span>
+              <span aria-hidden="true">·</span>
+              <span>أَهْلاً وَسَهْلاً بِكُمْ</span>
+              <span aria-hidden="true">·</span>
+              <span>Selamat Datang di Baitul 'Arabiyyah</span>
+              <span aria-hidden="true">·</span>
+            </div>
+          </div>
+
+          <div id="welcome-kinetic-box" class="welcome-kinetic">
+            <div class="welcome-ar-hero" id="welcome-ar-text">أَهْلاً وَسَهْلاً بِكُمْ</div>
+            <h1 id="welcome-id-text">Selamat Datang di Baitul 'Arabiyyah</h1>
+            <p class="welcome-sub" id="welcome-sub-text">Mari jelajahi indahnya Bahasa Arab hari ini</p>
+          </div>
+
+          <div class="hero-site-meta">
+            <span id="display-site-title">Baitul 'Arabiyyah MIMHa</span>
+            <span aria-hidden="true">·</span>
+            <span id="display-tagline">Media Pembelajaran Bahasa Arab Interaktif</span>
+          </div>
+
+          <div class="hero-cta-row">
+            <button type="button" class="btn-hero-primary" onclick="window.app.scrollToClasses()">
+              <i class="fas fa-door-open" aria-hidden="true"></i>
+              <span>Masuk Ruang Kelas</span>
+            </button>
+            <button type="button" class="btn-hero-secondary" onclick="window.app.switchView('poster')">
+              <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+              <span>Buat Poster Digital</span>
+            </button>
+            <button type="button" class="btn-hero-wave" onclick="window.app.nextWelcomePhrase(true)" aria-label="Ganti ucapan selamat datang">
+              <span class="wave-hand" aria-hidden="true">👋</span>
+              <span>Sapa!</span>
+            </button>
+          </div>
+
+          <div class="hero-foot-strip">
+            <button type="button" class="ustaz-card" onclick="window.app.openModal('modal-profile-ustaz')">
+              <div id="ustaz-avatar-hero"></div>
+              <div>
+                <div class="ustaz-role-lbl">Guru Pengampu</div>
+                <div id="display-ustaz-name" class="ustaz-name-txt"></div>
+              </div>
+            </button>
+            <button type="button" class="academy-info-btn" onclick="window.app.openModal('modal-profile-web')">
+              <img src="/assets/images/emblem_baitul_arabiyyah_1795742422314.jpg" alt="Logo Baitul Arabiyyah" referrerpolicy="no-referrer">
+              <span>Tentang LMS</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-right">
+          <div class="hero-art-frame">
+            <img src="/assets/images/hero_arabic_academy_1795742421932.jpg" alt="Suasana belajar Bahasa Arab yang ceria di Baitul Arabiyyah MIMHa" class="hero-art-img" referrerpolicy="no-referrer">
+            <div class="hero-art-scrim"></div>
+
+            <!-- Swaying lanterns & floating letters -->
+            <div class="lantern" style="right:14%" aria-hidden="true">
+              <svg width="32" height="66" viewBox="0 0 34 70">
+                <line x1="17" y1="0" x2="17" y2="14" stroke="#fde68a" stroke-width="2"/>
+                <rect x="11" y="12" width="12" height="5" rx="2" fill="#f59e0b"/>
+                <path d="M9 20 Q17 14 25 20 L28 42 Q17 50 6 42 Z" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.5"/>
+                <rect x="12" y="46" width="10" height="4" rx="2" fill="#f59e0b"/>
+                <circle cx="17" cy="60" r="3" fill="#fde68a"/>
+              </svg>
+            </div>
+            <div class="lantern" style="right:24%;animation-delay:-2s;transform:scale(.76)" aria-hidden="true">
+              <svg width="32" height="66" viewBox="0 0 34 70">
+                <line x1="17" y1="0" x2="17" y2="14" stroke="#fde68a" stroke-width="2"/>
+                <rect x="11" y="12" width="12" height="5" rx="2" fill="#f59e0b"/>
+                <path d="M9 20 Q17 14 25 20 L28 42 Q17 50 6 42 Z" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.5"/>
+                <rect x="12" y="46" width="10" height="4" rx="2" fill="#f59e0b"/>
+              </svg>
+            </div>
+            <span class="fl" style="left:7%;top:14%;font-size:44px" aria-hidden="true">أ</span>
+            <span class="fl" style="left:22%;top:28%;font-size:36px;animation-delay:-3s" aria-hidden="true">ب</span>
+            <span class="fl" style="right:10%;bottom:24%;font-size:48px;animation-delay:-5s" aria-hidden="true">ع</span>
+            <span class="star" style="left:16%;top:10%;font-size:15px" aria-hidden="true">✦</span>
+            <span class="star" style="right:36%;top:18%;font-size:13px;animation-delay:-1.2s" aria-hidden="true">✦</span>
+
+            <div class="hero-art-caption">
+              <div class="hero-clock-row">
+                <span class="tabular-num" id="live-clock">--:--:-- WIB</span>
+                <span id="hijri-pill" class="hijri-inline"><span aria-hidden="true">·</span> <span id="hijri-date"></span></span>
+              </div>
+              <div class="hero-art-title">Kelas 7, 8 &amp; 9 · Kurikulum Fase D</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BANNER & POSTER DIGITAL SHOWCASE -->
+      <section id="section-banners" class="banner-section" aria-label="Galeri Banner dan Poster Digital">
+        <div class="sec-head-row">
+          <div>
+            <div class="sec-kicker">Papan Karya &amp; Pengumuman Visual</div>
+            <h2 class="sec-t">Galeri Banner &amp; Poster Digital</h2>
+          </div>
+          <div class="banner-controls">
+            <span id="banner-counter" class="banner-counter tabular-num">1 / 3</span>
+            <button type="button" class="icon-circle-btn" onclick="window.app.prevBanner()" aria-label="Banner sebelumnya">
+              <i class="fas fa-chevron-left" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="icon-circle-btn" onclick="window.app.nextBanner()" aria-label="Banner berikutnya">
+              <i class="fas fa-chevron-right" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="btn-studio-cta" onclick="window.app.switchView('poster')">
+              <i class="fas fa-plus" aria-hidden="true"></i>
+              <span>Buat Poster / Banner</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="banner-stage" class="banner-stage"></div>
+        <div id="banner-dots" class="banner-dots"></div>
+      </section>
+
+      <!-- BENTO: GAME SHOWCASE POSTER + PUSAT FITUR -->
+      <section id="section-bento" aria-label="Pusat Fitur dan Poster Game Belajar">
+        <div class="sec-head-row">
+          <div>
+            <div class="sec-kicker">Belajar Sambil Bermain · Pusat Eksplorasi Siswa</div>
+            <h2 class="sec-t">Pusat Fitur &amp; Arena Belajar</h2>
+          </div>
+          <button type="button" class="btn-studio-cta" onclick="window.app.openGameArena(false)">
+            <i class="fas fa-gamepad" aria-hidden="true"></i>
+            <span>Buka Arena Game</span>
+          </button>
+        </div>
+
+        <div class="bento-grid">
+          <!-- Full Game Showcase Poster Card -->
+          <article class="game-poster-card" aria-label="Poster Game Benteng Hikmah">
+            <img id="poster-game-img" src="/assets/images/game_poster_benteng_1795745630589.jpg" alt="Poster Game Benteng Hikmah Duel Kaligrafi" class="game-poster-img" referrerpolicy="no-referrer">
+            <div class="game-poster-scrim" aria-hidden="true"></div>
+
+            <div class="game-poster-top">
+              <span class="game-poster-eyebrow">GAME BAHASA ARAB · DUEL KALIGRAFI</span>
+              <span class="game-poster-rank tabular-num" id="poster-game-rank">Lv.1 Santri Pemula · Zaid</span>
+            </div>
+
+            <div class="game-poster-bottom">
+              <h3>Benteng Hikmah</h3>
+              <p>Duel Benteng, Berkebun Kurma, Mancing Ikan, Adu Cepat 2 Pemain &amp; Toko Kostum—belajar kosakata &amp; materi Arab jadi makin seru!</p>
+              <div class="game-poster-stats">
+                <span><i class="fas fa-coins" aria-hidden="true"></i> <strong id="poster-game-coins" class="tabular-num">0</strong> Koin</span>
+                <span aria-hidden="true">·</span>
+                <span><i class="fas fa-trophy" aria-hidden="true"></i> Skor Terbaik <strong id="poster-game-best" class="tabular-num">0</strong></span>
+              </div>
+              <button type="button" class="btn-poster-play" onclick="window.app.openGameArena(false)">
+                <i class="fas fa-play" aria-hidden="true"></i>
+                <span>Masuk Dunia Game!</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- 4 Feature Cards with Live Dynamic Counts -->
+          <div class="features-subgrid">
+            <button type="button" class="fcard" onclick="window.app.switchView('mufrodat')">
+              <div class="fcard-top">
+                <div class="ic" style="background:#e0f2fe;color:#0284c7"><i class="fas fa-book" aria-hidden="true"></i></div>
+                <span class="fcard-meta tabular-num" id="fc-meta-mufrodat">14 Kosakata · Audio</span>
+              </div>
+              <h3>Bank Mufrodat Terpusat</h3>
+              <p>Kosakata bahasa Arab per kelas dan bab lengkap dengan pelafalan suara jernih.</p>
+              <div class="go" style="color:#0284c7">Buka Mufrodat <i class="fas fa-arrow-right" aria-hidden="true"></i></div>
+            </button>
+
+            <button type="button" class="fcard" onclick="window.app.switchView('bioskop')">
+              <div class="fcard-top">
+                <div class="ic" style="background:#fce7f3;color:#db2777"><i class="fas fa-film" aria-hidden="true"></i></div>
+                <span class="fcard-meta tabular-num" id="fc-meta-bioskop">2 Video · Edukasi</span>
+              </div>
+              <h3>Bioskop Mini Bahasa Arab</h3>
+              <p>Tonton video cerita, lagu, dan animasi pembelajaran langsung di ruang kelas digital.</p>
+              <div class="go" style="color:#db2777">Putar Video <i class="fas fa-arrow-right" aria-hidden="true"></i></div>
+            </button>
+
+            <button type="button" class="fcard" onclick="window.app.switchView('spinner')">
+              <div class="fcard-top">
+                <div class="ic" style="background:#fef3c7;color:#d97706"><i class="fas fa-dharmachakra" aria-hidden="true"></i></div>
+                <span class="fcard-meta tabular-num" id="fc-meta-spinner">3 Preset Kelas · Kelompok</span>
+              </div>
+              <h3>Roda Acak &amp; Kelompok</h3>
+              <p>Putar roda untuk memilih siswa atau bagi kelompok otomatis saat kuis di kelas.</p>
+              <div class="go" style="color:#d97706">Buka Alat Acak <i class="fas fa-arrow-right" aria-hidden="true"></i></div>
+            </button>
+
+            <button type="button" class="fcard" onclick="window.app.switchView('poster')">
+              <div class="fcard-top">
+                <div class="ic" style="background:#d1fae5;color:#059669"><i class="fas fa-palette" aria-hidden="true"></i></div>
+                <span class="fcard-meta tabular-num" id="fc-meta-poster">3 Karya Terpasang</span>
+              </div>
+              <h3>Studio Poster &amp; Banner</h3>
+              <p>Buat poster edukasi atau banner acara sekolah lalu pasang ke halaman utama.</p>
+              <div class="go" style="color:#059669">Buka Studio <i class="fas fa-arrow-right" aria-hidden="true"></i></div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RUANG KELAS BELAJAR -->
+      <section id="section-classes" aria-label="Ruang Kelas Belajar">
+        <div class="sec-head-row">
+          <div>
+            <div class="sec-kicker">Pembelajaran Terstruktur &amp; Transparansi Nilai</div>
+            <h2 class="sec-t">Ruang Kelas Belajar</h2>
+          </div>
+        </div>
+        <div class="grid3">
+          <div class="ccard" style="--g1:#0ea5e9;--g2:#1d4ed8;--gs:rgba(29,78,216,.32)">
+            <div class="ccard-top">
+              <div class="ccard-meta" id="cmeta-7">Fase D · 1 Bab</div>
+              <div class="ccard-medallion" aria-hidden="true">٧</div>
+            </div>
+            <h3>Ruang Kelas 7</h3>
+            <div class="ar-sub">الصَّفُّ السَّابِعُ</div>
+            <p id="cdesc-7"></p>
+            <button type="button" class="enter" style="color:#1d4ed8" onclick="window.app.openClassPasswordModal('7')">
+              <i class="fas fa-lock-open" aria-hidden="true"></i> Masuk Kelas 7
+            </button>
+          </div>
+
+          <div class="ccard" style="--g1:#10b981;--g2:#047857;--gs:rgba(4,120,87,.32)">
+            <div class="ccard-top">
+              <div class="ccard-meta" id="cmeta-8">Fase D · 1 Bab</div>
+              <div class="ccard-medallion" aria-hidden="true">٨</div>
+            </div>
+            <h3>Ruang Kelas 8</h3>
+            <div class="ar-sub">الصَّفُّ الثَّامِنُ</div>
+            <p id="cdesc-8"></p>
+            <button type="button" class="enter" style="color:#047857" onclick="window.app.openClassPasswordModal('8')">
+              <i class="fas fa-lock-open" aria-hidden="true"></i> Masuk Kelas 8
+            </button>
+          </div>
+
+          <div class="ccard" style="--g1:#f59e0b;--g2:#c2410c;--gs:rgba(194,65,12,.32)">
+            <div class="ccard-top">
+              <div class="ccard-meta" id="cmeta-9">Fase D · 1 Bab</div>
+              <div class="ccard-medallion" aria-hidden="true">٩</div>
+            </div>
+            <h3>Ruang Kelas 9</h3>
+            <div class="ar-sub">الصَّفُّ التَّاسِعُ</div>
+            <p id="cdesc-9"></p>
+            <button type="button" class="enter" style="color:#c2410c" onclick="window.app.openClassPasswordModal('9')">
+              <i class="fas fa-lock-open" aria-hidden="true"></i> Masuk Kelas 9
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- MAHFUZHAT STRIP -->
+      <section class="mahf" aria-label="Mahfuzhat atau Kata Mutiara Arab">
+        <div class="mahf-txt" id="mahf-txt">
+          <div class="mahf-kicker">Mahfuzhat Pilihan</div>
+          <div class="ar mahf-ar" id="mahfuzhat-arabic"></div>
+          <div id="mahfuzhat-translation" class="mahf-id"></div>
+        </div>
+        <button type="button" class="btn-glass" onclick="window.app.nextMahfuzhat()">
+          <i class="fas fa-rotate" aria-hidden="true"></i> Ganti Quote
+        </button>
+      </section>
+    </div>
+
+    <!-- ================= STUDIO POSTER & BANNER DIGITAL ================= -->
+    <div id="view-poster" class="view stack6 hidden">
+      <div class="vhead">
+        <div class="l">
+          <div class="ico" style="background:#d1fae5;color:#059669"><i class="fas fa-palette" aria-hidden="true"></i></div>
+          <div>
+            <h2>Studio Poster &amp; Banner Digital</h2>
+            <div class="vhead-sub">Rancang poster edukasi atau banner LMS lalu pasang ke halaman utama</div>
+          </div>
+        </div>
+        <button type="button" class="btn-back" onclick="window.app.switchView('dashboard')">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i> Kembali
+        </button>
+      </div>
+
+      <div class="studio-layout">
+        <!-- Controls Panel -->
+        <div class="card studio-controls">
+          <div class="studio-block">
+            <div class="studio-label">1. Pilih Ukuran &amp; Format</div>
+            <div class="seg-group">
+              <button type="button" class="seg-btn on" data-pfmt="16:9" onclick="window.app.setPosterFormat('16:9')">Banner Slide (16:9)</button>
+              <button type="button" class="seg-btn" data-pfmt="3:4" onclick="window.app.setPosterFormat('3:4')">Poster Cetak (3:4)</button>
+            </div>
+          </div>
+
+          <div class="studio-block">
+            <div class="studio-label">2. Template Cepat</div>
+            <div id="poster-templates" class="studio-chips"></div>
+          </div>
+
+          <div class="studio-block">
+            <div class="studio-label">3. Tema Warna &amp; Latar</div>
+            <div id="poster-themes" class="studio-theme-grid"></div>
+            <div class="studio-upload-row">
+              <label for="ps-upload" class="upload-lbl">
+                <i class="fas fa-image" aria-hidden="true"></i> Unggah Gambar Latar Sendiri
+              </label>
+              <input type="file" id="ps-upload" accept="image/*" class="hidden" onchange="window.app.handlePosterBgUpload(this.files[0])">
+              <button type="button" class="btn-soft-sm" onclick="window.app.clearPosterCustomBg()">Reset Latar</button>
+            </div>
+          </div>
+
+          <div class="studio-block">
+            <label class="studio-label" for="ps-kicker">4. Label / Info Acara</label>
+            <input id="ps-kicker" class="fld" placeholder="Contoh: Pekan Bahasa Arab · MIMHa" oninput="window.app.updatePosterDraftFromInputs()">
+          </div>
+
+          <div class="studio-block">
+            <label class="studio-label" for="ps-arab">5. Kalimat / Kaligrafi Arab</label>
+            <input id="ps-arab" class="fld ar-input" dir="rtl" placeholder="أَهْلاً وَسَهْلاً" oninput="window.app.updatePosterDraftFromInputs()">
+            <div class="arab-snippets">
+              <button type="button" onclick="window.app.insertPosterArab('أَهْلاً وَسَهْلاً بِكُمْ')">أَهْلاً وَسَهْلاً</button>
+              <button type="button" onclick="window.app.insertPosterArab('مَنْ جَدَّ وَجَدَ')">مَنْ جَدَّ وَجَدَ</button>
+              <button type="button" onclick="window.app.insertPosterArab('بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ')">بِسْمِ اللَّهِ</button>
+              <button type="button" onclick="window.app.insertPosterArab('هَيَّا نَتَعَلَّمُ العَرَبِيَّةَ')">هَيَّا نَتَعَلَّمُ</button>
+            </div>
+          </div>
+
+          <div class="studio-block">
+            <label class="studio-label" for="ps-title">6. Judul Utama Poster / Banner</label>
+            <input id="ps-title" class="fld" placeholder="Tulis judul menarik…" oninput="window.app.updatePosterDraftFromInputs()">
+          </div>
+
+          <div class="studio-block">
+            <label class="studio-label" for="ps-subtitle">7. Subjudul / Keterangan</label>
+            <textarea id="ps-subtitle" class="fld" rows="3" placeholder="Pesan singkat untuk siswa…" oninput="window.app.updatePosterDraftFromInputs()"></textarea>
+          </div>
+
+          <div class="studio-block">
+            <label class="studio-label" for="ps-footer">8. Tanda Tangan / Footer</label>
+            <input id="ps-footer" class="fld" placeholder="Baitul 'Arabiyyah MIMHa" oninput="window.app.updatePosterDraftFromInputs()">
+          </div>
+
+          <div class="studio-block studio-toggles">
+            <label><input type="checkbox" id="ps-frame" checked onchange="window.app.updatePosterDraftFromInputs()"> Bingkai Geometri Islami</label>
+            <label><input type="checkbox" id="ps-lanterns" checked onchange="window.app.updatePosterDraftFromInputs()"> Hiasan Lentera</label>
+            <label><input type="checkbox" id="ps-emblem" checked onchange="window.app.updatePosterDraftFromInputs()"> Emblem Sekolah</label>
+          </div>
+        </div>
+
+        <!-- Live Canvas Preview & Actions -->
+        <div class="studio-stage-col">
+          <div class="card studio-preview-card">
+            <div class="studio-preview-head">
+              <span>Pratinjau Langsung (High-Res Canvas)</span>
+              <span class="studio-preview-hint">Siap unduh PNG &amp; pasang ke beranda</span>
+            </div>
+            <div class="poster-canvas-wrap">
+              <canvas id="poster-canvas" data-testid="poster-canvas"></canvas>
+            </div>
+            <div class="studio-action-bar">
+              <button type="button" class="btn btn-primary-lg" onclick="window.app.publishPosterToDashboard()">
+                <i class="fas fa-thumbtack" aria-hidden="true"></i> Pasang ke Halaman Utama
+              </button>
+              <button type="button" class="btn-back btn-download-png" onclick="window.app.downloadPosterPng()">
+                <i class="fas fa-download" aria-hidden="true"></i> Unduh PNG
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin:0 0 12px;font-size:16px">Banner &amp; Poster Terpasang di Beranda</h3>
+            <div id="poster-installed-list" class="installed-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= MUFRODAT ================= -->
+    <div id="view-mufrodat" class="view stack6 hidden">
+      <div class="vhead">
+        <div class="l">
+          <div class="ico" style="background:#e0f2fe;color:#0284c7"><i class="fas fa-book" aria-hidden="true"></i></div>
+          <h2>Bank Mufrodat Terpusat</h2>
+        </div>
+        <button type="button" class="btn-back" onclick="window.app.switchView('dashboard')">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i> Kembali
+        </button>
+      </div>
+      <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+        <span style="font-size:12px;font-weight:800;color:var(--muted)">Kelas:</span>
+        <button type="button" class="chip" id="mf-c-7" onclick="window.app.renderMufrodat('7')">Kelas 7</button>
+        <button type="button" class="chip" id="mf-c-8" onclick="window.app.renderMufrodat('8')">Kelas 8</button>
+        <button type="button" class="chip" id="mf-c-9" onclick="window.app.renderMufrodat('9')">Kelas 9</button>
+        <select id="mufrodat-bab-filter" aria-label="Filter Bab" class="fld" style="width:auto;margin-left:auto;padding:8px 12px;font-weight:700" onchange="window.app.renderMufrodat()"></select>
+        <input id="mufrodat-search" aria-label="Cari kata mufrodat" class="fld" style="width:190px;padding:8px 12px" placeholder="Cari kata…" oninput="window.app.renderMufrodat()">
+      </div>
+      <div id="mufrodat-count" style="font-size:12.5px;color:var(--muted);font-weight:700"></div>
+      <div id="mufrodat-grid" class="grid3" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px"></div>
+    </div>
+
+    <!-- ================= BIOSKOP ================= -->
+    <div id="view-bioskop" class="view stack6 hidden">
+      <div class="vhead">
+        <div class="l">
+          <div class="ico" style="background:#fce7f3;color:#db2777"><i class="fas fa-film" aria-hidden="true"></i></div>
+          <h2>Bioskop Mini</h2>
+        </div>
+        <button type="button" class="btn-back" onclick="window.app.switchView('dashboard')">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i> Kembali
+        </button>
+      </div>
+      <div id="bioskop-grid" class="grid2"></div>
+    </div>
+
+    <!-- ================= RODA ACAK ================= -->
+    <div id="view-spinner" class="view stack6 hidden">
+      <div class="vhead">
+        <div class="l">
+          <div class="ico" style="background:#fef3c7;color:#d97706"><i class="fas fa-dharmachakra" aria-hidden="true"></i></div>
+          <h2>Roda Acak &amp; Pembagi Kelompok</h2>
+        </div>
+        <button type="button" class="btn-back" onclick="window.app.switchView('dashboard')">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i> Kembali
+        </button>
+      </div>
+      <div class="grid2">
+        <div class="card" style="display:flex;flex-direction:column;gap:12px">
+          <h3 style="margin:0;font-size:15px;color:var(--p)"><i class="fas fa-users" aria-hidden="true"></i> Data Siswa untuk Diacak</h3>
+          <select id="sp-source" aria-label="Sumber daftar siswa" class="fld" onchange="window.app.loadSpinnerSource()">
+            <option value="manual">Ketik manual</option>
+            <option value="7">Preset Kelas 7</option>
+            <option value="8">Preset Kelas 8</option>
+            <option value="9">Preset Kelas 9</option>
+          </select>
+          <textarea id="spinner-input-names" aria-label="Daftar nama siswa" class="fld" rows="6" oninput="window.app.drawWheel()">Ahmad, Bilal, Umar, Ali, Utsman, Fatimah, Aisyah, Khadijah</textarea>
+          <div style="font-size:11.5px;color:var(--muted)">Pisahkan nama dengan koma. <b id="sp-count"></b></div>
+          <label style="font-size:12.5px;font-weight:600;display:flex;gap:8px;align-items:center">
+            <input type="checkbox" id="sp-remove"> Keluarkan nama yang terpilih dari roda
+          </label>
+          <div style="border-top:1px solid var(--line);padding-top:14px">
+            <h4 style="margin:0 0 8px;font-size:13px">Bagi Kelompok Otomatis</h4>
+            <div style="display:flex;gap:8px">
+              <select id="group-divide-count" aria-label="Jumlah kelompok" class="fld">
+                <option value="2">Bagi 2 Kelompok</option>
+                <option value="3">Bagi 3 Kelompok</option>
+                <option value="4">Bagi 4 Kelompok</option>
+                <option value="5">Bagi 5 Kelompok</option>
+                <option value="6">Bagi 6 Kelompok</option>
+              </select>
+              <button type="button" class="btn" id="btn-group" onclick="window.app.divideGroups()" style="flex-shrink:0">
+                <i class="fas fa-shuffle" aria-hidden="true"></i> Acak
+              </button>
+            </div>
+            <div id="group-results" style="margin-top:12px;display:grid;gap:9px"></div>
+          </div>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;align-items:center">
+          <div class="wheel-wrap">
+            <div class="pointer" aria-hidden="true"></div>
+            <canvas id="wheelCanvas" width="360" height="360"></canvas>
+          </div>
+          <button type="button" class="btn-spin" id="btn-spin" onclick="window.app.spinWheel()">PUTAR RODA!</button>
+          <div class="winner" id="spinner-winner-result"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= RUANG KELAS ================= -->
+    <div id="view-classroom" class="view stack6 hidden">
+      <section class="hero cr-hero" id="cr-hero">
+        <div class="cr-num-badge" id="cr-num" aria-hidden="true">٧</div>
+        <div class="hero-in">
+          <div>
+            <div class="welcome-ar-hero" style="font-size:1.35rem">مَرْحَبًا بِكُمْ فِي الصَّفِّ</div>
+            <h1 id="class-title-text">Ruang Kelas 7</h1>
+            <div class="cr-stats">
+              <span class="cr-stat"><i class="fas fa-layer-group" aria-hidden="true"></i><span id="cr-stat-bab">0 Bab</span></span>
+              <span class="cr-stat"><i class="fas fa-chalkboard-user" aria-hidden="true"></i><span id="cr-stat-mtg">0 Pertemuan</span></span>
+              <span class="cr-stat"><i class="fas fa-user-tie" aria-hidden="true"></i><span id="cr-stat-teacher"></span></span>
+            </div>
+          </div>
+          <button type="button" class="btn-glass" onclick="window.app.switchView('dashboard')" style="padding:12px 18px;font-size:13px">
+            <i class="fas fa-right-from-bracket" aria-hidden="true"></i> Keluar Kelas
+          </button>
+        </div>
+      </section>
+
+      <div class="announce">
+        <div class="ai"><i class="fas fa-bullhorn" aria-hidden="true"></i></div>
+        <div>
+          <h4>Papan Pengumuman Kelas</h4>
+          <p id="class-announcement-text"></p>
+        </div>
+      </div>
+
+      <section>
+        <h2 class="sec-t"><i class="fas fa-route" style="color:var(--cp)" aria-hidden="true"></i> Jalur Belajar per Bab</h2>
+        <div class="babtabs" id="bab-tabs"></div>
+        <div id="bab-panel" class="stack6"></div>
+      </section>
+
+      <div class="card">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">
+          <div>
+            <h3 style="margin:0;font-size:16px"><i class="fas fa-chart-bar" style="color:var(--cp)" aria-hidden="true"></i> Cek Transparansi Nilai</h3>
+            <p style="margin:3px 0 0;font-size:12px;color:var(--muted)">Masukkan NISN milikmu untuk melihat rekap nilai</p>
+          </div>
+          <div style="display:flex;gap:8px;flex:1;min-width:230px;max-width:380px">
+            <input id="student-nisn-check" aria-label="Ketik NISN siswa" class="fld" placeholder="Ketik NISN…" inputmode="numeric" onkeydown="if(event.key==='Enter')window.app.checkStudentScore()">
+            <button type="button" class="btn" style="background:var(--cp);flex-shrink:0" onclick="window.app.checkStudentScore()">Cek Nilai</button>
+          </div>
+        </div>
+        <div id="student-score-result" class="hidden" style="margin-top:16px;border-top:1px solid var(--line);padding-top:16px"></div>
+      </div>
+    </div>
+
+    <!-- ================= BENTENG HIKMAH: DUEL KALIGRAFI (FULL-VIEWPORT GAME SHELL) ================= -->
+    <div id="view-game" class="view game-shell hidden" aria-label="Benteng Hikmah Duel Kaligrafi">
+      <div class="gm-canvas-stage">
+        <canvas id="arena-canvas" data-testid="arena-canvas" width="1280" height="760" tabindex="0"></canvas>
+      </div>
+
+      <!-- Title Screen -->
+      <section id="gm-title-screen" class="gm-title-screen" aria-label="Layar Judul Benteng Hikmah">
+        <img id="gm-title-art" class="gm-title-bg" src="/assets/images/arena_title_bg_1795743664420.jpg" alt="Benteng Arab Duel Kaligrafi" referrerpolicy="no-referrer">
+        <div class="gm-title-scrim" aria-hidden="true"></div>
+
+        <div class="gm-title-panel">
+          <!-- Custom Inline SVG Title Lockup -->
+          <svg class="gm-title-svg" viewBox="0 0 440 96" role="img" aria-label="Benteng Hikmah Duel Kaligrafi">
+            <path d="M26 12 L52 22 V48 C52 67 39 79 26 85 C13 79 0 67 0 48 V22 Z" transform="translate(8,4)" fill="#0f294a" stroke="#fbbf24" stroke-width="3" />
+            <path d="M26 19 L40 32 L26 68 L12 32 Z" transform="translate(8,4)" fill="#fbbf24" />
+            <circle cx="34" cy="40" r="5" fill="#0f172a" />
+            <text x="78" y="34" fill="#fde68a" font-family="Outfit, sans-serif" font-weight="700" font-size="13.5" letter-spacing="2">BAITUL 'ARABIYYAH QUEST</text>
+            <text x="78" y="66" fill="#ffffff" font-family="Outfit, sans-serif" font-weight="800" font-size="29">BENTENG HIKMAH</text>
+            <text x="78" y="86" fill="#93c5fd" font-family="Plus Jakarta Sans, sans-serif" font-weight="600" font-size="12.5">Duel Kaligrafi · Kebun · Mancing · 2 Pemain</text>
+          </svg>
+
+          <div id="gm-title-rank" class="gm-title-rank tabular-num">Lv.1 Santri Pemula</div>
+
+          <div class="gm-pick-group">
+            <div class="gm-pick-label">Pilih Hero</div>
+            <div id="gm-hero-picker" class="gm-pick-grid"></div>
+          </div>
+
+          <div class="gm-pick-group">
+            <div class="gm-pick-label">Mode Duel Benteng</div>
+            <div id="gm-mode-picker" class="gm-pick-grid gm-mode-grid"></div>
+          </div>
+
+          <div class="gm-pick-group">
+            <div class="gm-pick-label">Kelas &amp; Jenis Soal</div>
+            <div id="gm-class-picker" class="gm-cls-row"></div>
+            <div id="gm-qtype-picker" class="gm-cls-row"></div>
+          </div>
+
+          <div class="gm-title-actions">
+            <button type="button" id="gm-btn-start" class="gm-btn-start" data-start="true">Mulai Duel Benteng!</button>
+            <button type="button" id="gm-btn-back-lms" class="gm-btn-back">Kembali ke LMS</button>
+          </div>
+        </div>
+
+        <aside class="gm-hub-aside" aria-label="Desa Hikmah dan Aktivitas Lainnya">
+          <div class="gm-pick-label">Fase Santai &amp; Denah Desa</div>
+          <button type="button" id="gm-btn-village" class="gm-hub-village-cta">
+            <span class="gm-hub-ico">🗺️</span>
+            <span>
+              <strong>Masuk Denah Desa Hikmah</strong>
+              <small>Koloseum · Rumah · Kebun · Kolam · Peternakan · Sepak Bola · Warga Arab</small>
+            </span>
+          </button>
+          <div class="gm-hub-cards">
+            <button type="button" id="gm-btn-garden" class="gm-hub-card">
+              <span class="gm-hub-ico">🌱</span>
+              <span>
+                <strong>Kebun Oasis</strong>
+                <small>Tanam &amp; siram kurma dengan jawab soal</small>
+              </span>
+            </button>
+            <button type="button" id="gm-btn-fishing" class="gm-hub-card">
+              <span class="gm-hub-ico">🎣</span>
+              <span>
+                <strong>Kolam Mancing</strong>
+                <small>Pancing ikan langka dengan kuis Arab</small>
+              </span>
+            </button>
+            <button type="button" id="gm-btn-duel2p" class="gm-hub-card">
+              <span class="gm-hub-ico">⚡</span>
+              <span>
+                <strong>Adu Cepat 2 Pemain</strong>
+                <small>Lomba cepat 1 layar (Kiri vs Kanan)</small>
+              </span>
+            </button>
+            <button type="button" id="gm-btn-shop" class="gm-hub-card is-shop">
+              <span class="gm-hub-ico">🛍️</span>
+              <span>
+                <strong>Toko Kostum &amp; Pet</strong>
+                <small>Tukar Koin dengan jubah &amp; sahabat hewan</small>
+              </span>
+            </button>
+          </div>
+        </aside>
+
+        <div class="gm-control-hint">
+          Duel: Klik / 1–4 Jawab · H Lentera · Space Badai Kaligrafi · Q Suara · P Jeda
+        </div>
+      </section>
+
+      <!-- Active Playing HUD (pointer-events: none wrapper) -->
+      <div id="gm-hud" class="gm-hud" aria-label="HUD Permainan">
+        <div class="gm-hud-top">
+          <div class="gm-hud-cluster gm-hud-left">
+            <div class="gm-stat-unit">
+              <span class="gm-kicker">NYAWA</span>
+              <div id="gm-hud-hp" class="gm-hp-row"></div>
+            </div>
+            <div class="gm-stat-unit">
+              <span class="gm-kicker" id="gm-hud-wave-lbl">BABAK</span>
+              <span class="gm-hero-num tabular-num" id="gm-hud-wave-val">1/3</span>
+            </div>
+          </div>
+
+          <div id="gm-boss-wrap" class="gm-boss-wrap hidden">
+            <span class="gm-kicker">RAJA BAYANGAN</span>
+            <div class="gm-boss-track"><div id="gm-boss-fill" class="gm-boss-fill" style="width:100%"></div></div>
+          </div>
+
+          <div class="gm-hud-cluster gm-hud-right">
+            <div class="gm-stat-unit">
+              <span class="gm-kicker">COMBO</span>
+              <span class="gm-hero-num tabular-num gm-accent-emerald" id="gm-hud-combo-val">0x</span>
+            </div>
+            <div class="gm-stat-unit">
+              <span class="gm-kicker">SKOR</span>
+              <span class="gm-hero-num tabular-num" id="gm-hud-score-val">0</span>
+            </div>
+            <div class="gm-stat-unit">
+              <span class="gm-kicker">KOIN</span>
+              <span class="gm-hero-num tabular-num gm-accent-gold" id="gm-hud-coin-val">0</span>
+            </div>
+
+            <div class="gm-util-btns">
+              <button type="button" id="gm-btn-finish-relax" class="gm-finish-btn hidden" tabindex="-1" title="Selesai &amp; Simpan Hadiah">
+                Selesai
+              </button>
+              <button type="button" id="gm-btn-mute" class="gm-sq-btn" tabindex="-1" title="Suara [M]" aria-label="Suara">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5zm4.54 3.46a5 5 0 010 7.07M18.36 5.64a9 9 0 010 12.73" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </button>
+              <button type="button" id="gm-btn-pause" class="gm-sq-btn" tabindex="-1" title="Jeda [P]" aria-label="Jeda permainan">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
+              </button>
+              <button type="button" id="gm-btn-exit" class="gm-sq-btn" tabindex="-1" title="Keluar ke Beranda" aria-label="Keluar ke Beranda">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Single-Focus 4-Skill + Hint Lentera + Ultimate Dock -->
+        <div class="gm-hud-bottom">
+          <div class="gm-prompt-bar">
+            <span id="gm-q-meta" class="gm-q-meta">Kelas 7 · Bab 1</span>
+            <span id="gm-q-prompt" class="gm-q-prompt hidden"></span>
+            <div id="gm-q-arab" class="ar gm-q-arab">مَدْرَسَةٌ</div>
+            <button type="button" id="gm-btn-speak" class="gm-speak-btn" tabindex="-1" title="Dengar Suara Arab [Q]" aria-label="Dengar ucapan Arab">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 010 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+
+          <div class="gm-skill-row">
+            <button type="button" id="gm-skill-0" class="gm-skill-slot" tabindex="-1"><span class="sk-key">1</span><span class="sk-txt">-</span></button>
+            <button type="button" id="gm-skill-1" class="gm-skill-slot" tabindex="-1"><span class="sk-key">2</span><span class="sk-txt">-</span></button>
+            <button type="button" id="gm-skill-2" class="gm-skill-slot" tabindex="-1"><span class="sk-key">3</span><span class="sk-txt">-</span></button>
+            <button type="button" id="gm-skill-3" class="gm-skill-slot" tabindex="-1"><span class="sk-key">4</span><span class="sk-txt">-</span></button>
+            <button type="button" id="gm-btn-hint" class="gm-hint-slot" tabindex="-1" title="Lentera Petunjuk [H]: Hapus 2 pilihan salah">
+              <span class="sk-key">H</span>
+              <span>Lentera (<strong id="gm-hint-count" class="tabular-num">3</strong>)</span>
+            </button>
+            <button type="button" id="gm-btn-ulti" class="gm-ulti-slot" tabindex="-1" disabled>
+              <span id="gm-ulti-fill" class="gm-ulti-fill" style="width:0%"></span>
+              <span class="gm-ulti-inner">
+                <span class="sk-key">SPACE</span>
+                <span>ULTI</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Modal -->
+      <div id="gm-pause-overlay" class="gm-modal-overlay" role="dialog" aria-modal="true" aria-label="Jeda Permainan">
+        <div class="gm-modal-card">
+          <div class="gm-modal-kicker">PERMAINAN DIJEDA</div>
+          <h3>Istirahat Sejenak</h3>
+          <p class="gm-modal-sub">Tekan P atau Esc untuk melanjutkan pertarungan kapan saja.</p>
+          <div class="gm-modal-actions">
+            <button type="button" id="gm-btn-resume" class="gm-btn-primary">Lanjutkan Pertarungan</button>
+            <button type="button" id="gm-btn-restart-pause" class="gm-btn-secondary">Ulangi dari Awal</button>
+            <button type="button" id="gm-btn-quit-pause" class="gm-btn-ghost">Keluar ke Beranda</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Victory / Game Over Modal -->
+      <div id="gm-gameover-overlay" class="gm-modal-overlay" role="dialog" aria-modal="true" aria-label="Hasil Pertarungan">
+        <div id="gm-gameover-card" class="gm-modal-card"></div>
+      </div>
+
+      <!-- Village Activities / 2P Duel / Shop Overlay -->
+      <div id="gm-village-overlay" class="gmv-overlay hidden"></div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="in">
+      <span id="footer-copy">© 2026 Baitul 'Arabiyyah MIMHa</span>
+      <button type="button" onclick="window.app.tryOpenAdmin()"><i class="fas fa-lock" aria-hidden="true"></i> Dapur Admin</button>
+    </div>
+  </footer>
+
+  <!-- ================= DAPUR ADMIN ================= -->
+  <div id="view-admin">
+    <aside class="adm-side">
+      <div class="adm-brand"><div class="lg">🍳</div><div><b>Dapur Admin</b><span>Manajemen Pembelajaran</span></div></div>
+      <nav class="adm-nav" id="adm-nav"></nav>
+      <div class="adm-foot">
+        <button type="button" class="btn-reset" onclick="window.app.resetConfig()">Setelan Awal (Reset)</button>
+        <button type="button" class="btn-out" onclick="window.app.adminLogout()">Keluar Admin</button>
+        <button type="button" class="btn-home" onclick="window.app.closeAdmin()">Kembali ke Utama</button>
+      </div>
+    </aside>
+    <section class="adm-main" id="adm-content"></section>
+  </div>
+
+  <!-- ================= MODALS ================= -->
+  <div class="modal" id="modal-settings">
+    <div class="mbox">
+      <h3><i class="fas fa-sliders" style="color:var(--p)" aria-hidden="true"></i> Pengaturan Tampilan</h3>
+      <div class="set-row">
+        <div>Mode layar<small>Terang atau gelap</small></div>
+        <label class="sw"><input type="checkbox" id="set-dark" onchange="window.app.setPref('dark',this.checked)"><span></span></label>
+      </div>
+      <div class="set-row">
+        <div>Tema warna<small>Warna utama website</small></div>
+        <div class="themes">
+          <button type="button" class="th" data-t="sky" onclick="window.app.setPref('theme','sky')" aria-label="Tema Biru"></button>
+          <button type="button" class="th" data-t="emerald" onclick="window.app.setPref('theme','emerald')" aria-label="Tema Hijau"></button>
+          <button type="button" class="th" data-t="gold" onclick="window.app.setPref('theme','gold')" aria-label="Tema Emas"></button>
+        </div>
+      </div>
+      <div style="padding:12px 0;border-bottom:1px solid var(--line)">
+        <div style="font-size:13px;font-weight:700;display:flex;justify-content:space-between">
+          <span>Ukuran tulisan Arab</span>
+          <span id="set-scale-val" class="tabular-num">100%</span>
+        </div>
+        <input type="range" id="set-scale" min="0.8" max="1.8" step="0.1" value="1" aria-label="Ukuran tulisan Arab" oninput="window.app.setPref('scale',parseFloat(this.value))">
+        <div class="ar" style="--fs:1.7rem;text-align:center;margin-top:4px">بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ</div>
+      </div>
+      <div class="set-row">
+        <div>Suara &amp; efek<small>Suara roda, konfeti, dan efek lainnya</small></div>
+        <label class="sw"><input type="checkbox" id="set-sound" onchange="window.app.setPref('sound',this.checked)"><span></span></label>
+      </div>
+      <div class="set-row">
+        <div>Tampilkan harakat<small>Matikan untuk latihan membaca gundul</small></div>
+        <label class="sw"><input type="checkbox" id="set-harakat" onchange="window.app.setPref('harakat',this.checked)"><span></span></label>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:18px">
+        <button type="button" class="btn-back" style="flex:1;justify-content:center" onclick="window.app.resetPrefs()">Atur Ulang</button>
+        <button type="button" class="btn" style="flex:1" onclick="window.app.closeModal('modal-settings')">Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-profile-web">
+    <div class="mbox center">
+      <div class="avatar" style="width:84px;height:84px;margin:0 auto 10px;border-radius:24px">
+        <img src="/assets/images/emblem_baitul_arabiyyah_1795742422314.jpg" alt="Logo Baitul Arabiyyah" referrerpolicy="no-referrer">
+      </div>
+      <div class="welcome-ar-hero" style="text-align:center;color:#d97706">أَهْلاً وَسَهْلاً</div>
+      <h3 id="pw-title" style="font-size:19px;margin:4px 0 6px">Baitul 'Arabiyyah MIMHa</h3>
+      <p id="pw-about" style="font-size:13px;color:var(--muted);line-height:1.6;margin:0"></p>
+      <button type="button" class="btn" style="width:100%;margin-top:18px" onclick="window.app.closeModal('modal-profile-web')">Tutup</button>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-profile-ustaz">
+    <div class="mbox center">
+      <div id="ustaz-avatar-modal" style="display:flex;justify-content:center;margin-bottom:10px"></div>
+      <h3 id="pu-name" style="font-size:18px;margin:0 0 4px"></h3>
+      <p id="pu-role" style="font-size:12.5px;color:var(--muted);font-weight:700;margin:0"></p>
+      <button type="button" class="btn" style="width:100%;margin-top:18px" onclick="window.app.closeModal('modal-profile-ustaz')">Tutup</button>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-password-class">
+    <div class="mbox center">
+      <div style="width:54px;height:54px;border-radius:50%;background:#fef3c7;color:#d97706;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:22px">
+        <i class="fas fa-key" aria-hidden="true"></i>
+      </div>
+      <h3 id="modal-pass-title">Masuk Ruang Kelas</h3>
+      <input type="password" id="input-class-password" aria-label="Kata kunci kelas" class="fld" style="text-align:center;font-weight:800" placeholder="Ketik kata kunci…" onkeydown="if(event.key==='Enter')window.app.verifyClassPassword()">
+      <div id="pass-hint" style="font-size:11.5px;color:#92400e;background:#fffbeb;padding:9px 12px;border-radius:12px;font-weight:600;margin-top:12px"></div>
+      <div style="display:flex;gap:8px;margin-top:16px">
+        <button type="button" class="btn-back" style="flex:1;justify-content:center" onclick="window.app.closeModal('modal-password-class')">Batal</button>
+        <button type="button" class="btn" style="flex:1" onclick="window.app.verifyClassPassword()">Buka</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-login-admin">
+    <div class="mbox center">
+      <div style="width:54px;height:54px;border-radius:50%;background:#0f172a;color:#fbbf24;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:22px">
+        <i class="fas fa-user-shield" aria-hidden="true"></i>
+      </div>
+      <h3>Akses Dapur Admin</h3>
+      <input type="text" id="input-admin-user" aria-label="Username admin" class="fld" style="margin-bottom:10px;font-weight:700" autocomplete="username">
+      <input type="password" id="input-admin-pass" aria-label="Password admin" class="fld" style="font-weight:700" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter')window.app.verifyAdminLogin()">
+      <div id="login-note" style="font-size:11px;color:var(--muted);margin-top:10px"></div>
+      <div style="display:flex;gap:8px;margin-top:16px">
+        <button type="button" class="btn-back" style="flex:1;justify-content:center" onclick="window.app.closeModal('modal-login-admin')">Batal</button>
+        <button type="button" class="btn" style="flex:1;background:#0f172a" onclick="window.app.verifyAdminLogin()">Login</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-banner-lightbox">
+    <div class="mbox lightbox-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h3 style="margin:0">Pratinjau Poster &amp; Banner</h3>
+        <button type="button" class="icon-circle-btn" onclick="window.app.closeModal('modal-banner-lightbox')" aria-label="Tutup pratinjau">
+          <i class="fas fa-times" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div id="lightbox-banner-body"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-confirm">
+    <div class="mbox center">
+      <h3>Konfirmasi</h3>
+      <p id="confirm-modal-msg" style="font-size:13.5px;color:var(--muted);line-height:1.6;margin:0 0 18px"></p>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="btn-back" style="flex:1;justify-content:center" onclick="window.app.resolveConfirm(false)">Batal</button>
+        <button type="button" id="confirm-modal-ok" class="btn" style="flex:1;background:#dc2626" onclick="window.app.resolveConfirm(true)">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
