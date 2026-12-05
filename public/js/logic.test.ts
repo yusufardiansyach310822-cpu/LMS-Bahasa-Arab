@@ -31,12 +31,39 @@ import {
   pickHintEliminationIndices,
   computeSpellDamage,
   computeSafeZoneRadius,
+  VILLAGE_WORLD,
   VILLAGE_ZONES,
+  VILLAGE_NPCS,
   restAtHome,
   buyLivestock,
   feedLivestock,
   resolveSoccerShot,
-  findNearestVillageZone
+  computeCameraViewport,
+  applyShopDiscount,
+  findNearestVillageZone,
+  cookVillageDish,
+  resolveTreasureDig,
+  resolveLibraryChallenge,
+  getMufrodatKey,
+  filterMufrodatItems,
+  getMufrodatMasteryStats,
+  normalizeVideoItem,
+  filterVideos,
+  formatGroupsForCopy,
+  reorderArrayItem,
+  pickRandomMufrodatSummary,
+  getMeetingKey,
+  getClassProgressStats,
+  parseHiwarLines,
+  formatHiwarLines,
+  getClassroomMufrodat,
+  getClassroomQuizPool,
+  evaluateStudentPerformance,
+  computeAdminOverviewStats,
+  buildClassGradesCsv,
+  filterQuizItems,
+  applyBulkGrades,
+  validateBackupPayload
 } from './logic.js';
 
 test('mergeConfig preserves defaults and nested banners array', () => {
@@ -246,7 +273,177 @@ test('village rest, livestock adoption/feeding, soccer penalty, and zone proximi
   assert.equal(resolveSoccerShot('left', 'left', true).goal, false);
   assert.equal(resolveSoccerShot('left', 'right', false).outcome, 'wrong_answer');
 
-  const nearKoloseum = findNearestVillageZone(580, 130, VILLAGE_ZONES);
+  const nearKoloseum = findNearestVillageZone(1125, 225, VILLAGE_ZONES);
   assert.equal(nearKoloseum?.id, 'koloseum');
   assert.equal(findNearestVillageZone(10, 10, VILLAGE_ZONES), null);
+  assert.ok(VILLAGE_NPCS.length >= 11);
+
+  const camOrigin = computeCameraViewport(0, 0, VILLAGE_WORLD.w, VILLAGE_WORLD.h, VILLAGE_WORLD.viewW, VILLAGE_WORLD.viewH);
+  assert.deepEqual(camOrigin, { camX: 0, camY: 0 });
+  const camCenter = computeCameraViewport(1000, 630, VILLAGE_WORLD.w, VILLAGE_WORLD.h, VILLAGE_WORLD.viewW, VILLAGE_WORLD.viewH);
+  assert.deepEqual(camCenter, { camX: 380, camY: 280 });
+  const camMax = computeCameraViewport(2000, 1260, VILLAGE_WORLD.w, VILLAGE_WORLD.h, VILLAGE_WORLD.viewW, VILLAGE_WORLD.viewH);
+  assert.deepEqual(camMax, { camX: 760, camY: 560 });
+
+  assert.equal(applyShopDiscount(50, false), 50);
+  assert.equal(applyShopDiscount(50, true), 40);
+
+  const cooked = cookVillageDish({ ...DEFAULT_GAME_PROFILE, energy: 60, totalFish: 2 }, 'ikan_bakar');
+  assert.equal(cooked.ok, true);
+  assert.equal(cooked.hasStockBonus, true);
+  assert.equal(cooked.coins, 41); // 30 * 1.35 rounded
+  assert.equal(cooked.profile.energy, 85);
+  assert.equal(cooked.profile.dishesCooked, 1);
+
+  const dug = resolveTreasureDig({ ...DEFAULT_GAME_PROFILE, coins: 10 }, () => 0.95);
+  assert.equal(dug.ok, true);
+  assert.equal(dug.find.id, 'brass_lamp');
+  assert.equal(dug.profile.relicsCount, 1);
+  assert.equal(dug.profile.coins, 55);
+
+  const scholar = resolveLibraryChallenge(DEFAULT_GAME_PROFILE, 3);
+  assert.equal(scholar.ok, true);
+  assert.equal(scholar.coins, 23);
+  assert.equal(scholar.profile.scholarStars, 1);
 });
+
+test('mufrodat filtering, latin search, and mastery statistics work cleanly', () => {
+  const all = filterMufrodatItems(DEFAULT_CONFIG.mufrodat, { cls: 'all' });
+  assert.equal(all.length, DEFAULT_CONFIG.mufrodat.length);
+
+  const latinHits = filterMufrodatItems(DEFAULT_CONFIG.mufrodat, { cls: 'all', query: 'Madrasatun' });
+  assert.equal(latinHits.length, 1);
+  assert.equal(latinHits[0].text, 'Sekolah');
+
+  const masteredKeys = [getMufrodatKey(DEFAULT_CONFIG.mufrodat[0]), getMufrodatKey(DEFAULT_CONFIG.mufrodat[1])];
+  const unmastered = filterMufrodatItems(DEFAULT_CONFIG.mufrodat, {
+    cls: 'all',
+    onlyUnmastered: true,
+    masteredKeys
+  });
+  assert.equal(unmastered.length, DEFAULT_CONFIG.mufrodat.length - 2);
+
+  const stats = getMufrodatMasteryStats(DEFAULT_CONFIG.mufrodat, masteredKeys);
+  assert.equal(stats.total, DEFAULT_CONFIG.mufrodat.length);
+  assert.equal(stats.mastered, 2);
+  assert.equal(stats.pct, Math.round((2 / DEFAULT_CONFIG.mufrodat.length) * 100));
+});
+
+test('bioskop normalization & filtering, group copy formatting, banner reorder, and random poster mufrodat work', () => {
+  const norm = normalizeVideoItem({ title: 'Video Baru', url: 'https://youtu.be/5D344BInMmg' });
+  assert.equal(norm.category, 'Materi Kelas');
+  assert.equal(norm.cls, 'all');
+  assert.ok(norm.desc.length > 10);
+
+  const laguOnly = filterVideos(DEFAULT_CONFIG.videos, { category: 'Lagu Arab' });
+  assert.equal(laguOnly.length, 1);
+  assert.equal(laguOnly[0].title, 'Lagu Bahasa Arab Anak');
+
+  const formatted = formatGroupsForCopy([['Ali', 'Bilal'], ['Aisyah', 'Fatimah']]);
+  assert.equal(formatted, 'Kelompok 1: Ali, Bilal\nKelompok 2: Aisyah, Fatimah');
+
+  assert.deepEqual(reorderArrayItem(['A', 'B', 'C'], 1, -1), ['B', 'A', 'C']);
+  assert.deepEqual(reorderArrayItem(['A', 'B', 'C'], 0, -1), ['A', 'B', 'C']);
+  assert.deepEqual(reorderArrayItem(['A', 'B', 'C'], 1, 1), ['A', 'C', 'B']);
+
+  const summary = pickRandomMufrodatSummary(DEFAULT_CONFIG.mufrodat, 3, () => 0.25);
+  assert.equal(summary.count, 3);
+  assert.ok(summary.arabLine.includes('·'));
+  assert.ok(summary.subtitleLine.includes('('));
+});
+
+test('classroom progress, hiwar parser, quiz pool, and student evaluation work accurately', () => {
+  assert.equal(DEFAULT_CONFIG.bab['7'].length, 1);
+  assert.equal(DEFAULT_CONFIG.bab['8'].length, 1);
+  assert.equal(DEFAULT_CONFIG.bab['9'].length, 1);
+  assert.ok(DEFAULT_CONFIG.bab['7'][0].kaidah?.title);
+  assert.ok(Array.isArray(DEFAULT_CONFIG.bab['7'][0].hiwar) && DEFAULT_CONFIG.bab['7'][0].hiwar.length >= 2);
+
+  const key = getMeetingKey('7', '1', '1');
+  assert.equal(key, '7|1|1');
+  const prog = getClassProgressStats(DEFAULT_CONFIG.bab['7'], '7', [key]);
+  assert.equal(prog.totalMeetings, 1);
+  assert.equal(prog.completedMeetings, 1);
+  assert.equal(prog.pct, 100);
+
+  const parsed = parseHiwarLines('Zaid | السَّلَامُ عَلَيْكُمْ | Salam\nUmar | وَعَلَيْكُمُ السَّلَامُ | Waalaikumussalam');
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].speaker, 'Zaid');
+  assert.equal(parsed[0].indo, 'Salam');
+  assert.ok(formatHiwarLines(parsed).includes('Zaid | السَّلَامُ عَلَيْكُمْ | Salam'));
+
+  const mufExact = getClassroomMufrodat(DEFAULT_CONFIG.mufrodat, '7', '1');
+  assert.equal(mufExact.isFallbackClassPool, false);
+  assert.ok(mufExact.items.length >= 3);
+
+  const mufFallback = getClassroomMufrodat(DEFAULT_CONFIG.mufrodat, '8', '99');
+  assert.equal(mufFallback.isFallbackClassPool, true);
+  assert.ok(mufFallback.items.length >= 1);
+
+  const quiz = getClassroomQuizPool(DEFAULT_CONFIG, '7', '1', 5, () => 0.25);
+  assert.equal(quiz.length, 5);
+  assert.ok(quiz.every(q => q.options.length === 4 && q.options.filter(o => o.isCorrect).length === 1));
+
+  const emptyEval = evaluateStudentPerformance({ nisn: '1', name: 'Ali', cls: '7', nilai: [] });
+  assert.equal(emptyEval.statusCode, 'empty');
+
+  const passedEval = evaluateStudentPerformance({ nisn: '1', name: 'Ali', cls: '7', nilai: [{ val: 80 }, { val: 86 }] }, 75);
+  assert.equal(passedEval.passed, true);
+  assert.equal(passedEval.highest, 86);
+  assert.equal(passedEval.statusLabel, 'Tuntas KKM');
+
+  const remedialEval = evaluateStudentPerformance({ nisn: '2', name: 'Bilal', cls: '7', nilai: [{ val: 68 }] }, 75);
+  assert.equal(remedialEval.passed, false);
+  assert.equal(remedialEval.statusLabel, 'Perlu Pengayaan');
+});
+
+test('admin overview, bulk grading, CSV export, quiz filter, and backup validation work accurately', () => {
+  const students = {
+    '101': { nisn: '101', name: 'Ahmad', cls: '7', nilai: [{ ket: 'Kuis 1', val: 85, tgl: '2026-12-01' }] },
+    '102': { nisn: '102', name: 'Zaid', cls: '7', nilai: [] },
+    '201': { nisn: '201', name: 'Bilal', cls: '8', nilai: [{ ket: 'UTS', val: 70, tgl: '2026-12-02' }] }
+  };
+
+  const stats = computeAdminOverviewStats(DEFAULT_CONFIG, students);
+  assert.equal(stats.totalStudents, 3);
+  assert.equal(stats.studentsByClass['7'], 2);
+  assert.equal(stats.studentsByClass['8'], 1);
+  assert.equal(stats.totalBabs, 3);
+  assert.equal(stats.totalScoresLogged, 2);
+
+  const bulkFail = applyBulkGrades(students, [{ nisn: '101', name: 'Ahmad', rawVal: '120' }], { ket: 'UH', tgl: '2026-12-03' });
+  assert.equal(bulkFail.ok, false);
+
+  const bulkOk = applyBulkGrades(
+    students,
+    [
+      { nisn: '101', name: 'Ahmad', rawVal: '92' },
+      { nisn: '102', name: 'Zaid', rawVal: '' }
+    ],
+    { ket: 'UH Bab 1', tgl: '2026-12-03' }
+  );
+  assert.equal(bulkOk.ok, true);
+  assert.equal(bulkOk.count, 1);
+  assert.equal(bulkOk.updatedStudents[0].nilai.length, 2);
+
+  const csv = buildClassGradesCsv(students, '7', 75);
+  assert.ok(csv.includes('NISN,Nama Siswa,Kelas'));
+  assert.ok(csv.includes('101,Ahmad,Kelas 7'));
+  assert.ok(csv.includes('Tuntas KKM'));
+
+  const filteredQuiz = filterQuizItems(DEFAULT_CONFIG.quizBank, { cls: '7', bab: '2' });
+  assert.equal(filteredQuiz.length, 1);
+  assert.equal(filteredQuiz[0].item.id, 'qb-7-4');
+
+  assert.equal(validateBackupPayload(null).ok, false);
+  const validBackup = validateBackupPayload({
+    config: { title: 'Backup Akademi' },
+    students: { '999': { nisn: '999', name: 'Fulan', cls: '9', nilai: [{ ket: 'Tugas', val: 90, tgl: '2026-12-01' }] } }
+  });
+  assert.equal(validBackup.ok, true);
+  assert.equal(validBackup.config?.title, 'Backup Akademi');
+  assert.equal(validBackup.studentCount, 1);
+});
+
+
+

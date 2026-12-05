@@ -33,34 +33,79 @@ import {
 } from './gameArena.js';
 import {
   applyPosterTemplate,
+  cancelEditBanner,
   clearPosterCustomBg,
+  clearPosterPhoto,
   downloadPosterPng,
+  editInstalledBanner,
   handlePosterBgUpload,
+  handlePosterPhotoUpload,
   initPosterStudio,
   insertPosterArab,
+  moveInstalledBanner,
   publishPosterToDashboard,
+  pullRandomMufrodatToPoster,
   removeBanner,
+  setPosterArabFont,
+  setPosterArabSize,
   setPosterFormat,
+  setPosterSticker,
   setPosterTheme,
   updatePosterDraftFromInputs
 } from './posterStudio.js';
 import {
+  answerClassroomQuiz,
   checkStudentScore,
+  launchClassroomGame,
+  nextClassroomQuizQuestion,
   openClassPasswordModal,
   openClassroomView,
+  openFullMufrodatForClass,
+  playAllHiwar,
   renderClassroom,
   selectBab,
   setClassroomSwitchView,
+  setClassroomTab,
+  speakClassroomText,
+  speakHiwarLine,
+  startClassroomQuiz,
+  toggleClassroomMeetingDone,
+  toggleClassroomMufrodatMaster,
   verifyClassPassword
 } from './classroom.js';
 import {
+  answerSpinnerChallenge,
+  answerVideoQuiz,
+  closeBioskopTheater,
+  copyGroupsToClipboard,
   divideGroups,
   drawWheel,
+  exitSpinnerFullscreen,
+  flipFlashcard,
+  loadSpinnerChallenge,
   loadSpinnerSource,
+  nextFlashcard,
+  openBioskopAdmin,
+  openBioskopTheater,
+  prevFlashcard,
   renderBioskop,
   renderMufrodat,
+  resetSpinnerList,
+  setBioskopCategory,
+  setBioskopClass,
+  setMufrodatMode,
+  setSpinnerMode,
+  speakBioskopWord,
+  speakExampleIdx,
   speakIdx,
-  spinWheel
+  speakSpinnerChallenge,
+  spinWheel,
+  startVideoQuiz,
+  stopMufrodatAutoPlay,
+  toggleMasterMufrodat,
+  toggleMufrodatAutoPlay,
+  toggleSpinnerFullscreen,
+  toggleUnmasteredOnly
 } from './tools.js';
 import {
   addBab,
@@ -73,6 +118,8 @@ import {
   bulkMufrodat,
   bulkQuizSoal,
   bulkStudents,
+  cancelEditMufrodat,
+  cancelEditQuizSoal,
   clearStudentForm,
   closeAdmin,
   delAdminBanner,
@@ -83,16 +130,27 @@ import {
   delQuizSoal,
   delStudent,
   delVideo,
+  downloadGradesCsv,
+  editBannerFromAdmin,
+  editMufrodat,
+  editQuizSoal,
   editStudent,
+  exportAdminBackup,
+  importAdminBackup,
+  moveAdminBanner,
   openAdminTab,
   openStudioFromAdmin,
+  previewClassroomFromAdmin,
   renderEvaluasi,
   renderNilai,
   renderStudentTable,
   resetConfig,
+  resetLocalAdminPass,
   saveAnn,
   saveBranding,
+  saveBulkGrades,
   saveJurnal,
+  saveLocalAdminPass,
   savePw,
   saveSpinnerPreset,
   saveStudentForm,
@@ -101,12 +159,18 @@ import {
   setAdminJCls,
   setAdminMBab,
   setAdminMCls,
+  setAdminMQuery,
   setAdminNCls,
+  setAdminNMode,
+  setAdminQBab,
   setAdminQCls,
+  setAdminQQuery,
   setAdminSFilter,
   tryOpenAdmin,
   verifyAdminLogin,
-  jSet
+  jSet,
+  jSetHiwar,
+  jSetKaidah
 } from './admin.js';
 
 export function applyPrefs() {
@@ -124,6 +188,7 @@ export function applyPrefs() {
   renderMahf(false);
   renderGamePosterSummary();
   if (!$('view-mufrodat').classList.contains('hidden')) renderMufrodat(state.mfCls);
+  if (!$('view-classroom').classList.contains('hidden')) renderClassroom();
 }
 
 export function setPref(k, v) {
@@ -160,6 +225,9 @@ function setHijri() {
 }
 
 export function switchView(id, opts = {}) {
+  if (id !== 'mufrodat') stopMufrodatAutoPlay();
+  if (id !== 'spinner') exitSpinnerFullscreen();
+
   state.activeView = id;
   document.querySelectorAll('main > .view').forEach(v => v.classList.add('hidden'));
   const target = $('view-' + id);
@@ -206,7 +274,15 @@ function refreshPublic() {
 
 setRefreshCallback(refreshPublic);
 setClassroomSwitchView(switchView);
-setAdminCallbacks({ refreshPublic, switchView });
+setAdminCallbacks({
+  refreshPublic,
+  switchView,
+  openClassroom: openClassroomView,
+  editBannerInStudio: idx => {
+    switchView('poster');
+    editInstalledBanner(idx);
+  }
+});
 
 document.addEventListener('click', e => {
   if (e.target.classList && e.target.classList.contains('modal')) {
@@ -234,23 +310,67 @@ window.app = {
   openClassPasswordModal,
   verifyClassPassword,
   openClassroomView,
+  setClassroomTab,
   selectBab,
+  toggleClassroomMeetingDone,
+  launchClassroomGame,
+  speakClassroomText,
+  speakHiwarLine,
+  playAllHiwar,
+  toggleClassroomMufrodatMaster,
+  openFullMufrodatForClass,
+  startClassroomQuiz,
+  answerClassroomQuiz,
+  nextClassroomQuizQuestion,
   checkStudentScore,
   renderMufrodat,
+  setMufrodatMode,
+  toggleUnmasteredOnly,
+  toggleMasterMufrodat,
+  flipFlashcard,
+  prevFlashcard,
+  nextFlashcard,
+  toggleMufrodatAutoPlay,
+  stopMufrodatAutoPlay,
   speakIdx,
+  speakExampleIdx,
+  setBioskopCategory,
+  setBioskopClass,
+  openBioskopTheater,
+  closeBioskopTheater,
+  startVideoQuiz,
+  answerVideoQuiz,
+  speakBioskopWord,
+  openBioskopAdmin,
+  setSpinnerMode,
   loadSpinnerSource,
+  resetSpinnerList,
   drawWheel,
   spinWheel,
   divideGroups,
+  copyGroupsToClipboard,
+  toggleSpinnerFullscreen,
+  loadSpinnerChallenge,
+  answerSpinnerChallenge,
+  speakSpinnerChallenge,
   setPosterFormat,
   setPosterTheme,
+  setPosterArabFont,
+  setPosterArabSize,
+  setPosterSticker,
   applyPosterTemplate,
+  pullRandomMufrodatToPoster,
   updatePosterDraftFromInputs,
   insertPosterArab,
   handlePosterBgUpload,
   clearPosterCustomBg,
+  handlePosterPhotoUpload,
+  clearPosterPhoto,
   downloadPosterPng,
   publishPosterToDashboard,
+  editInstalledBanner,
+  cancelEditBanner,
+  moveInstalledBanner,
   removeBanner,
   tryOpenAdmin,
   verifyAdminLogin,
@@ -259,11 +379,16 @@ window.app = {
   openAdminTab,
   saveBranding,
   openStudioFromAdmin,
+  editBannerFromAdmin,
+  moveAdminBanner,
   delAdminBanner,
   saveAnn,
   savePw,
   setAdminJCls,
+  previewClassroomFromAdmin,
   jSet,
+  jSetKaidah,
+  jSetHiwar,
   addBab,
   delBab,
   addMtg,
@@ -277,16 +402,25 @@ window.app = {
   bulkStudents,
   delStudent,
   setAdminNCls,
+  setAdminNMode,
   renderNilai,
   selNilai,
   addNilai,
   delNilai,
+  saveBulkGrades,
   setAdminMCls,
   setAdminMBab,
+  setAdminMQuery,
+  editMufrodat,
+  cancelEditMufrodat,
   addMufrodat,
   bulkMufrodat,
   delMufrodat,
   setAdminQCls,
+  setAdminQBab,
+  setAdminQQuery,
+  editQuizSoal,
+  cancelEditQuizSoal,
   addQuizSoal,
   bulkQuizSoal,
   delQuizSoal,
@@ -294,6 +428,11 @@ window.app = {
   addVideo,
   delVideo,
   renderEvaluasi,
+  downloadGradesCsv,
+  exportAdminBackup,
+  importAdminBackup,
+  saveLocalAdminPass,
+  resetLocalAdminPass,
   resetConfig
 };
 

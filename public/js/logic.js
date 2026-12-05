@@ -4,7 +4,8 @@ export const ASSET_PATHS = {
   posterEmerald: '/assets/images/poster_bg_emerald_1795742421704.jpg',
   emblem: '/assets/images/emblem_baitul_arabiyyah_1795742422314.jpg',
   arenaTitleBg: '/assets/images/arena_title_bg_1795743664420.jpg',
-  gamePoster: '/assets/images/game_poster_benteng_1795745630589.jpg'
+  gamePoster: '/assets/images/game_poster_benteng_1795745630589.jpg',
+  classroomBg: '/assets/images/classroom_sanctuary_bg_1795878419715.jpg'
 };
 
 export const DEFAULT_BANNERS = [
@@ -71,25 +72,47 @@ export const DEFAULT_CONFIG = {
     '9': 'Umar, Khadijah, Fathimah'
   },
   videos: [
-    { title: 'Kartun Belajar Mufrodat', url: 'https://www.youtube.com/watch?v=5D344BInMmg' },
-    { title: 'Lagu Bahasa Arab Anak', url: 'https://www.youtube.com/watch?v=3Q3_N9Z9y_M' }
+    {
+      title: 'Kartun Belajar Mufrodat',
+      url: 'https://www.youtube.com/watch?v=5D344BInMmg',
+      cls: '7',
+      category: 'Kartun Hiwar',
+      desc: 'Mengenal kosakata benda sehari-hari dengan dialog animasi ceria dan pengucapan jelas.',
+      keywords: [
+        { arab: 'مَدْرَسَةٌ', text: 'Sekolah' },
+        { arab: 'قَلَمٌ', text: 'Pulpen' },
+        { arab: 'كِتَابٌ', text: 'Buku' }
+      ]
+    },
+    {
+      title: 'Lagu Bahasa Arab Anak',
+      url: 'https://www.youtube.com/watch?v=3Q3_N9Z9y_M',
+      cls: '7',
+      category: 'Lagu Arab',
+      desc: 'Menghafal kosakata Arab dasar melalui irama lagu yang mudah diikuti santri.',
+      keywords: [
+        { arab: 'بَيْتٌ', text: 'Rumah' },
+        { arab: 'صَدِيقٌ', text: 'Teman' },
+        { arab: 'مَاءٌ', text: 'Air' }
+      ]
+    }
   ],
   banners: DEFAULT_BANNERS,
   mufrodat: [
-    { arab: 'مَدْرَسَةٌ', text: 'Sekolah', cls: '7', bab: '1' },
-    { arab: 'قَلَمٌ', text: 'Pulpen', cls: '7', bab: '1' },
-    { arab: 'كِتَابٌ', text: 'Buku', cls: '7', bab: '1' },
-    { arab: 'مُدَرِّسٌ', text: 'Guru (laki-laki)', cls: '7', bab: '1' },
-    { arab: 'طَالِبٌ', text: 'Siswa (laki-laki)', cls: '7', bab: '1' },
-    { arab: 'بَابٌ', text: 'Pintu', cls: '7', bab: '2' },
-    { arab: 'نَافِذَةٌ', text: 'Jendela', cls: '7', bab: '2' },
-    { arab: 'مَكْتَبٌ', text: 'Meja', cls: '7', bab: '2' },
-    { arab: 'بَيْتٌ', text: 'Rumah', cls: '8', bab: '1' },
-    { arab: 'غُرْفَةٌ', text: 'Kamar', cls: '8', bab: '1' },
-    { arab: 'مَطْبَخٌ', text: 'Dapur', cls: '8', bab: '1' },
-    { arab: 'قُرْآنٌ', text: "Al-Qur'an", cls: '9', bab: '1' },
-    { arab: 'سَنَةٌ', text: 'Tahun', cls: '9', bab: '1' },
-    { arab: 'هِجْرَةٌ', text: 'Hijrah', cls: '9', bab: '1' }
+    { arab: 'مَدْرَسَةٌ', latin: 'Madrasatun', text: 'Sekolah', example: 'أَذْهَبُ إِلَى الْمَدْرَسَةِ صَبَاحًا', exampleMeaning: 'Saya pergi ke sekolah pada pagi hari.', cls: '7', bab: '1' },
+    { arab: 'قَلَمٌ', latin: 'Qalamun', text: 'Pulpen', example: 'أَكْتُبُ الدَّرْسَ بِالْقَلَمِ', exampleMeaning: 'Saya menulis pelajaran dengan pulpen.', cls: '7', bab: '1' },
+    { arab: 'كِتَابٌ', latin: 'Kitābun', text: 'Buku', example: 'هٰذَا كِتَابٌ جَدِيدٌ', exampleMeaning: 'Ini adalah buku yang baru.', cls: '7', bab: '1' },
+    { arab: 'مُدَرِّسٌ', latin: 'Mudarrisun', text: 'Guru (laki-laki)', example: 'الْمُدَرِّسُ يَشْرَحُ الدَّرْسَ', exampleMeaning: 'Pak guru sedang menjelaskan pelajaran.', cls: '7', bab: '1' },
+    { arab: 'طَالِبٌ', latin: 'Ṭālibun', text: 'Siswa (laki-laki)', example: 'زَيْدٌ طَالِبٌ نَشِيطٌ', exampleMeaning: 'Zaid adalah siswa yang rajin.', cls: '7', bab: '1' },
+    { arab: 'بَابٌ', latin: 'Bābun', text: 'Pintu', example: 'افْتَحْ بَابَ الْفَصْلِ', exampleMeaning: 'Bukalah pintu kelas itu.', cls: '7', bab: '2' },
+    { arab: 'نَافِذَةٌ', latin: 'Nāfidzatun', text: 'Jendela', example: 'النَّافِذَةُ نَظِيفَةٌ وَكَبِيرَةٌ', exampleMeaning: 'Jendela itu bersih dan besar.', cls: '7', bab: '2' },
+    { arab: 'مَكْتَبٌ', latin: 'Maktabun', text: 'Meja', example: 'الْكِتَابُ عَلَى الْمَكْتَبِ', exampleMeaning: 'Buku itu berada di atas meja.', cls: '7', bab: '2' },
+    { arab: 'بَيْتٌ', latin: 'Baytun', text: 'Rumah', example: 'بَيْتِي قَرِيبٌ مِنَ الْمَسْجِدِ', exampleMeaning: 'Rumahku dekat dari masjid.', cls: '8', bab: '1' },
+    { arab: 'غُرْفَةٌ', latin: 'Ghurfatun', text: 'Kamar', example: 'أَنَامُ فِي غُرْفَةِ النَّوْمِ', exampleMeaning: 'Saya tidur di dalam kamar tidur.', cls: '8', bab: '1' },
+    { arab: 'مَطْبَخٌ', latin: 'Maṭbakhun', text: 'Dapur', example: 'أُمِّي تَطْبُخُ فِي الْمَطْبَخِ', exampleMeaning: 'Ibuku memasak di dapur.', cls: '8', bab: '1' },
+    { arab: 'قُرْآنٌ', latin: "Qur'ānun", text: "Al-Qur'an", example: 'أَقْرَأُ الْقُرْآنَ بَعْدَ الصُّبْحِ', exampleMeaning: 'Saya membaca Al-Qur\'an setelah Subuh.', cls: '9', bab: '1' },
+    { arab: 'سَنَةٌ', latin: 'Sanatun', text: 'Tahun', example: 'كُلُّ سَنَةٍ وَأَنْتُمْ بِخَيْرٍ', exampleMeaning: 'Semoga setiap tahun kalian dalam kebaikan.', cls: '9', bab: '1' },
+    { arab: 'هِجْرَةٌ', latin: 'Hijratun', text: 'Hijrah', example: 'ذِكْرَى هِجْرَةِ الرَّسُولِ', exampleMeaning: 'Peringatan hijrahnya Rasulullah SAW.', cls: '9', bab: '1' }
   ],
   bab: {
     '7': [{
@@ -97,6 +120,16 @@ export const DEFAULT_CONFIG = {
       judul: 'Perkenalan (التَّعَارُفُ)',
       desc: 'Mengenal kosakata dasar dan ungkapan perkenalan diri.',
       tp: 'Siswa mampu memperkenalkan diri dalam bahasa Arab sederhana.',
+      kaidah: {
+        title: 'Dhomir Mufrad & Kata Tanya Perkenalan',
+        formula: 'مَا اسْمُكَ؟ ← اِسْمِي ...  |  مِنْ أَيْنَ أَنْتَ؟ ← أَنَا مِنْ ...',
+        notes: 'Gunakan أَنْتَ (Anta) dan akhiran ـكَ saat menyapa teman laki-laki, serta أَنْتِ (Anti) dan akhiran ـكِ untuk teman perempuan.'
+      },
+      hiwar: [
+        { speaker: 'Zaid', arab: 'السَّلَامُ عَلَيْكُمْ، أَنَا زَيْدٌ. مَا اسْمُكَ؟', indo: 'Assalamu\'alaikum, saya Zaid. Siapa namamu?' },
+        { speaker: 'Umar', arab: 'وَعَلَيْكُمُ السَّلَامُ، اِسْمِي عُمَرُ. كَيْفَ حَالُكَ؟', indo: 'Wa\'alaikumussalam, namaku Umar. Bagaimana kabarmu?' },
+        { speaker: 'Zaid', arab: 'بِخَيْرٍ وَالحَمْدُ لِلَّهِ، أَنَا طَالِبٌ جَدِيدٌ.', indo: 'Alhamdulillah baik, saya siswa baru.' }
+      ],
       pertemuan: [{
         no: '1',
         judul: 'Salam & Perkenalan Diri',
@@ -113,6 +146,16 @@ export const DEFAULT_CONFIG = {
       judul: 'Kegiatan Sehari-hari (الأَنْشِطَةُ اليَوْمِيَّةُ)',
       desc: 'Menceritakan aktivitas harian dengan kosakata Arab.',
       tp: 'Siswa mampu menyebutkan dan menceritakan kegiatan sehari-hari.',
+      kaidah: {
+        title: "Fi'il Mudhari' (Kata Kerja Sedang / Rutin)",
+        formula: 'أَنَا أَسْتَيْقِظُ (Saya)  ·  نَحْنُ نَذْهَبُ (Kami)  ·  هُوَ يَقْرَأُ (Dia lk.)',
+        notes: "Perhatikan huruf awal kata kerja (huruf mudhara'ah): أ untuk saya, ن untuk kami/kita, ي untuk dia laki-laki, dan ت untuk dia perempuan."
+      },
+      hiwar: [
+        { speaker: 'Hasan', arab: 'مَتَى تَسْتَيْقِظُ مِنَ النَّوْمِ يَا بِلَالُ؟', indo: 'Kapan kamu bangun tidur, wahai Bilal?' },
+        { speaker: 'Bilal', arab: 'أَسْتَيْقِظُ فِي السَّاعَةِ الرَّابِعَةِ وَالنِّصْفِ صَبَاحًا.', indo: 'Saya bangun pada pukul 04.30 pagi.' },
+        { speaker: 'Hasan', arab: 'نَحْنُ نَذْهَبُ إِلَى المَدْرَسَةِ فِي السَّابِعَةِ تَمَامًا.', indo: 'Kita berangkat ke sekolah tepat pukul 07.00.' }
+      ],
       pertemuan: [{
         no: '1',
         judul: 'Kegiatan Pagi Hari',
@@ -129,6 +172,16 @@ export const DEFAULT_CONFIG = {
       judul: 'Tahun Baru Hijriyah (رَأْسُ السَّنَةِ الهِجْرِيَّةِ)',
       desc: 'Mengenal momentum hijrah dan kosakata terkait.',
       tp: 'Siswa mampu memahami teks pendek tentang tahun baru Hijriyah.',
+      kaidah: {
+        title: "Fi'il Madhi (Kata Kerja Bentuk Lampau)",
+        formula: 'هَاجَرَ النَّبِيُّ (Nabi telah berhijrah)  ·  كَتَبَتْ فَاطِمَةُ (Fatimah telah menulis)',
+        notes: "Fi'il Madhi dipakai untuk menceritakan peristiwa masa lalu seperti kisah Hijrah. Untuk pelaku perempuan tunggal ditambahkan Ta' Ta'nits (ـتْ) di akhir kata."
+      },
+      hiwar: [
+        { speaker: 'Umar', arab: 'مَا أَوَّلُ شَهْرٍ فِي التَّقْوِيمِ الهِجْرِيِّ؟', indo: 'Apa bulan pertama dalam kalender Hijriyah?' },
+        { speaker: 'Fathimah', arab: 'أَوَّلُ شَهْرٍ هُوَ شَهْرُ المُحَرَّمِ.', indo: 'Bulan pertama adalah bulan Muharram.' },
+        { speaker: 'Umar', arab: 'كُلُّ سَنَةٍ وَأَنْتُمْ بِخَيْرٍ، هَيَّا نَجْتَهِدْ فِي العِلْمِ.', indo: 'Semoga setiap tahun penuh kebaikan, ayo bersungguh-sungguh menuntut ilmu.' }
+      ],
       pertemuan: [{
         no: '1',
         judul: 'Teks Bacaan Tahun Baru Hijriyah',
@@ -293,6 +346,7 @@ export const POSTER_TEMPLATES = [
     label: 'Sambutan Kelas',
     format: '16:9',
     theme: 'sapphire',
+    sticker: 'moon',
     kicker: 'Selamat Datang · Semester Baru',
     arab: 'أَهْلاً وَسَهْلاً فِي الصَّفِّ',
     title: 'Semangat Belajar Bahasa Arab!',
@@ -304,6 +358,7 @@ export const POSTER_TEMPLATES = [
     label: 'Pengumuman Acara',
     format: '16:9',
     theme: 'gold',
+    sticker: 'stars',
     kicker: 'Agenda Penting · Pekan Bahasa',
     arab: 'مُسَابَقَةُ اللُّغَةِ العَرَبِيَّةِ',
     title: 'Festival & Lomba Bahasa Arab MIMHa',
@@ -315,6 +370,7 @@ export const POSTER_TEMPLATES = [
     label: 'Poster Mufrodat',
     format: '3:4',
     theme: 'emerald',
+    sticker: 'none',
     kicker: 'Poster Edukasi · Kosakata Pilihan',
     arab: 'مَدْرَسَةٌ · قَلَمٌ · كِتَابٌ',
     title: 'Kosakata Peralatan Sekolah',
@@ -326,13 +382,66 @@ export const POSTER_TEMPLATES = [
     label: 'Kutipan Hikmah',
     format: '3:4',
     theme: 'maroon',
+    sticker: 'moon',
     kicker: 'Mahfuzhat Harian · Inspirasi Santri',
     arab: 'مَنْ جَدَّ وَجَدَ',
     title: 'Siapa Bersungguh-sungguh Pasti Berhasil',
     subtitle: 'Jangan pernah menyerah saat belajar kosakata dan percakapan bahasa Arab.',
     footer: "Baitul 'Arabiyyah MIMHa"
+  },
+  {
+    id: 'juara',
+    label: 'Santri Terbaik',
+    format: '3:4',
+    theme: 'gold',
+    sticker: 'ribbon',
+    kicker: 'Apresiasi Prestasi · Pekan Ini',
+    arab: 'مَبْرُوكٌ عَلَى النَّجَاحِ',
+    title: 'Bintang Bahasa Arab Terbaik',
+    subtitle: 'Selamat atas pencapaian hafalan mufrodat dan skor tertinggi di kuis kelas!',
+    footer: 'Terus Menginspirasi · MIMHa'
+  },
+  {
+    id: 'jadwal',
+    label: 'Jadwal Kelas',
+    format: '16:9',
+    theme: 'courtyard',
+    sticker: 'mosque',
+    kicker: 'Info Akademik · Bahasa Arab',
+    arab: 'جَدْوَلُ دُرُوسِ اللُّغَةِ العَرَبِيَّةِ',
+    title: 'Jadwal Murojaah & Setoran Mufrodat',
+    subtitle: 'Senin: Kelas 7 · Rabu: Kelas 8 · Jumat: Kelas 9 & Tantangan Hiwar.',
+    footer: "Baitul 'Arabiyyah MIMHa"
+  },
+  {
+    id: 'lima_mufrodat',
+    label: '5 Mufrodat Harian',
+    format: '3:4',
+    theme: 'emerald',
+    sticker: 'stars',
+    kicker: 'Target Harian · Hafalan Kilat',
+    arab: 'بَيْتٌ · غُرْفَةٌ · مَطْبَخٌ',
+    title: 'Mufrodat Pilihan Hari Ini',
+    subtitle: 'Baytun (Rumah), Ghurfatun (Kamar), Mathbakhun (Dapur). Baca dan ulangi 5 kali!',
+    footer: 'Program Hafalan Harian · MIMHa'
   }
 ];
+
+export const POSTER_STICKERS = [
+  { id: 'none', label: 'Tanpa Stiker' },
+  { id: 'moon', label: '🌙 Bulan Sabit' },
+  { id: 'mosque', label: '🕌 Siluet Masjid' },
+  { id: 'stars', label: '⭐ Bintang Sudut' },
+  { id: 'ribbon', label: '🏅 Pita Juara' }
+];
+
+export const POSTER_ARAB_FONTS = [
+  { id: 'ruqaa', label: 'Aref Ruqaa (Kaligrafi Klasik)', family: '"Aref Ruqaa", "Amiri", serif' },
+  { id: 'amiri', label: 'Amiri (Kitab Elegan)', family: '"Amiri", serif' },
+  { id: 'naskh', label: 'Naskh Modern (Tegas & Jelas)', family: '"Noto Naskh Arabic", "Amiri", sans-serif' }
+];
+
+export const VIDEO_CATEGORIES = ['Semua', 'Lagu Arab', 'Kartun Hiwar', 'Materi Kelas'];
 
 export const POSTER_THEMES = {
   sapphire: {
@@ -448,6 +557,35 @@ export function mergeConfig(loaded) {
   }
   if (!Array.isArray(d.banners)) d.banners = clone(DEFAULT_BANNERS);
   if (!Array.isArray(d.quizBank) || !d.quizBank.length) d.quizBank = clone(DEFAULT_CONFIG.quizBank);
+  if (Array.isArray(d.mufrodat)) {
+    const defByKey = new Map(DEFAULT_CONFIG.mufrodat.map(m => [`${m.cls}|${m.bab}|${m.arab}`, m]));
+    d.mufrodat = d.mufrodat.map(m => {
+      const def = defByKey.get(`${m.cls}|${m.bab}|${m.arab}`);
+      return def ? Object.assign({}, def, m) : m;
+    });
+  }
+  if (Array.isArray(d.videos)) {
+    const defVid = new Map(DEFAULT_CONFIG.videos.map(v => [v.url, v]));
+    d.videos = d.videos.map(v => {
+      const def = defVid.get(v.url);
+      return normalizeVideoItem(def ? Object.assign({}, def, v) : v);
+    });
+  }
+  ['7', '8', '9'].forEach(cls => {
+    const defList = DEFAULT_CONFIG.bab[cls] || [];
+    const defByNo = new Map(defList.map(b => [String(b.no), b]));
+    if (Array.isArray(d.bab?.[cls])) {
+      d.bab[cls] = d.bab[cls].map(b => {
+        const def = defByNo.get(String(b?.no));
+        if (!def) return b;
+        return {
+          ...b,
+          kaidah: b.kaidah !== undefined ? b.kaidah : clone(def.kaidah),
+          hiwar: b.hiwar !== undefined ? b.hiwar : clone(def.hiwar)
+        };
+      });
+    }
+  });
   return d;
 }
 
@@ -671,83 +809,137 @@ export const LIVESTOCK_CATALOG = [
   { id: 'cow', name: 'Sapi Oasis', arab: 'بَقَرَةٌ', product: 'Susu & Keju', buyCost: 95, feedCoins: 46, feedXp: 42, cooldownSec: 24, emoji: '🐄', color: '#f8fafc' }
 ];
 
+export const VILLAGE_WORLD = {
+  w: 2000,
+  h: 1260,
+  viewW: 1240,
+  viewH: 700
+};
+
 export const VILLAGE_ZONES = [
-  { id: 'rumah', label: 'Rumah Santri', sub: 'Tidur, Energi & Poin', icon: '🏡', x: 175, y: 158, r: 78 },
-  { id: 'perpustakaan', label: 'Maktabah Ilmu', sub: 'Kamus & Cerdas Cermat Arab', icon: '🕌', x: 425, y: 146, r: 80 },
-  { id: 'koloseum', label: 'Koloseum Hikmah', sub: 'Duel Benteng & Adu Cepat 2P', icon: '🏟️', x: 690, y: 138, r: 92 },
-  { id: 'toko', label: 'Toko & Bazar', sub: 'Kostum & Sahabat Hewan', icon: '🛍️', x: 1055, y: 156, r: 80 },
-  { id: 'kebun', label: 'Kebun Oasis', sub: 'Tanam Kurma & Delima', icon: '🌱', x: 185, y: 372, r: 90 },
-  { id: 'plaza', label: 'Alun-Alun Misi', sub: 'Misi Harian & Hikmah', icon: '📜', x: 615, y: 356, r: 72 },
-  { id: 'bola', label: 'Lapangan Bola', sub: 'Tendang Penalti Arab', icon: '⚽', x: 1055, y: 350, r: 82 },
-  { id: 'dapur', label: 'Dapur & Warung', sub: 'Masak Resep Bahasa Arab', icon: '🍲', x: 205, y: 565, r: 82 },
-  { id: 'kolam', label: 'Kolam Mancing', sub: 'Pancing Ikan Langka', icon: '🎣', x: 545, y: 565, r: 92 },
-  { id: 'peternakan', label: 'Peternakan Barokah', sub: 'Sapi, Kambing & Ayam', icon: '🐄', x: 865, y: 560, r: 92 },
-  { id: 'hartakarun', label: 'Tenda Harta Karun', sub: 'Gali Peti & Permata Arab', icon: '🧭', x: 1105, y: 550, r: 76 }
+  { id: 'rumah', label: 'Rumah Santri', sub: 'Kamar Tidur, TV & Energi', icon: '🏡', x: 260, y: 265, r: 95 },
+  { id: 'perpustakaan', label: 'Maktabah Ilmu', sub: 'Ruang Buku & Cerdas Cermat', icon: '🕌', x: 670, y: 235, r: 98 },
+  { id: 'koloseum', label: 'Koloseum Hikmah', sub: 'Duel Benteng & Adu Cepat 2P', icon: '🏟️', x: 1125, y: 225, r: 110 },
+  { id: 'toko', label: 'Toko & Bazar', sub: 'Etalase Kostum & Pet', icon: '🛍️', x: 1680, y: 265, r: 98 },
+  { id: 'kebun', label: 'Kebun Oasis', sub: 'Tanam Kurma & Delima', icon: '🌱', x: 270, y: 635, r: 105 },
+  { id: 'plaza', label: 'Alun-Alun Misi', sub: 'Misi Harian & Hikmah', icon: '📜', x: 1000, y: 610, r: 88 },
+  { id: 'bola', label: 'Lapangan Bola', sub: 'Stadion & Penalti Arab', icon: '⚽', x: 1690, y: 615, r: 104 },
+  { id: 'dapur', label: 'Dapur & Warung', sub: 'Masak Resep Bahasa Arab', icon: '🍲', x: 310, y: 985, r: 98 },
+  { id: 'kolam', label: 'Kolam Mancing', sub: 'Pancing Ikan Langka', icon: '🎣', x: 870, y: 1005, r: 110 },
+  { id: 'peternakan', label: 'Peternakan Barokah', sub: 'Kandang Sapi, Kambing & Ayam', icon: '🐄', x: 1365, y: 990, r: 108 },
+  { id: 'hartakarun', label: 'Tenda Harta Karun', sub: 'Ekspedisi & Permata Arab', icon: '🧭', x: 1755, y: 965, r: 95 }
 ];
 
 export const VILLAGE_NPCS = [
   {
     id: 'ustadz',
     name: 'Ust. Yusuf',
+    kind: 'scholar',
     arab: 'السَّلَامُ عَلَيْكُمْ! اِجْتَهِدْ فِي التَّعَلُّمِ',
     indo: 'Assalamu\'alaikum! Bersungguh-sungguhlah belajar!',
     robe: '#0f766e',
     accent: '#fde68a',
-    path: [{ x: 480, y: 248 }, { x: 760, y: 248 }]
+    path: [{ x: 760, y: 425 }, { x: 1180, y: 425 }]
   },
   {
     id: 'ahmad',
     name: 'Ahmad',
+    kind: 'player',
     arab: 'أَنَا ذَاهِبٌ إِلَى الْمَلْعَبِ',
-    indo: 'Aku sedang pergi ke lapangan bola!',
+    indo: 'Aku sedang menuju ke stadion bola!',
     robe: '#1d4ed8',
     accent: '#93c5fd',
-    path: [{ x: 725, y: 356 }, { x: 895, y: 356 }]
+    path: [{ x: 1210, y: 610 }, { x: 1475, y: 610 }]
   },
   {
     id: 'fatimah',
     name: 'Fatimah',
+    kind: 'farmer',
     arab: 'اَلْحَدِيقَةُ جَمِيلَةٌ وَالتَّمْرُ لَذِيذٌ',
-    indo: 'Kebunnya indah dan buah kurmanya lezat!',
+    indo: 'Kebunnya subur dan buah kurmanya lezat!',
     robe: '#be185d',
     accent: '#fbcfe8',
-    path: [{ x: 325, y: 420 }, { x: 325, y: 270 }]
+    path: [{ x: 485, y: 685 }, { x: 485, y: 470 }]
   },
   {
     id: 'hasan',
     name: 'Pak Hasan',
+    kind: 'farmer',
     arab: 'عِنْدِي بَقَرَةٌ وَغَنَمٌ وَدَجَاجَةٌ',
     indo: 'Saya memelihara sapi, kambing, dan ayam!',
     robe: '#92400e',
     accent: '#fde68a',
-    path: [{ x: 718, y: 472 }, { x: 718, y: 590 }]
+    path: [{ x: 1170, y: 840 }, { x: 1170, y: 1030 }]
   },
   {
     id: 'bilal',
     name: 'Bilal',
+    kind: 'scholar',
     arab: 'هٰذِهِ سَمَكَةٌ كَبِيرَةٌ فِي الْبِرْكَةِ',
     indo: 'Ada ikan besar berenang di dalam kolam!',
     robe: '#0369a1',
     accent: '#bae6fd',
-    path: [{ x: 430, y: 465 }, { x: 660, y: 465 }]
+    path: [{ x: 720, y: 815 }, { x: 1030, y: 815 }]
   },
   {
     id: 'tariq',
     name: 'Kiper Tariq',
+    kind: 'player',
     arab: 'هَيَّا نَلْعَبُ كُرَةَ الْقَدَمِ!',
-    indo: 'Ayo kita bermain sepak bola!',
+    indo: 'Ayo bertanding sepak bola di stadion!',
     robe: '#b91c1c',
     accent: '#fef08a',
-    path: [{ x: 910, y: 270 }, { x: 910, y: 405 }]
+    path: [{ x: 1480, y: 465 }, { x: 1480, y: 685 }]
   },
   {
     id: 'maryam',
     name: 'Chef Maryam',
+    kind: 'chef',
     arab: 'اَلطَّعَامُ اللَّذِيذُ جَاهِزٌ فِي الْمَطْبَخِ',
-    indo: 'Makanan lezat sudah siap di dapur!',
+    indo: 'Hidangan hangat sudah siap di dapur!',
     robe: '#7c2d12',
     accent: '#fed7aa',
-    path: [{ x: 345, y: 550 }, { x: 410, y: 550 }]
+    path: [{ x: 480, y: 970 }, { x: 635, y: 970 }]
+  },
+  {
+    id: 'zaidun',
+    name: 'Pedagang Zaidun',
+    kind: 'merchant',
+    arab: 'أَهْلاً! تَفَضَّلْ إِلَى الدُّكَّانِ',
+    indo: 'Selamat datang! Mari lihat etalase toko!',
+    robe: '#4338ca',
+    accent: '#fde047',
+    path: [{ x: 1430, y: 280 }, { x: 1585, y: 280 }]
+  },
+  {
+    id: 'penjaga',
+    name: 'Penjaga Salim',
+    kind: 'guard',
+    arab: 'مَرْحَبًا بِكُمْ فِي قَرْيَةِ الْحِكْمَةِ',
+    indo: 'Selamat datang di Desa Hikmah yang aman!',
+    robe: '#334155',
+    accent: '#fbbf24',
+    path: [{ x: 870, y: 225 }, { x: 965, y: 225 }]
+  },
+  {
+    id: 'salma',
+    name: 'Tukang Kebun Salma',
+    kind: 'farmer',
+    arab: 'الْمَاءُ النَّقِيُّ مِنَ الْبِئْرِ',
+    indo: 'Air jernih untuk menyiram tanaman desa!',
+    robe: '#047857',
+    accent: '#a7f3d0',
+    path: [{ x: 540, y: 745 }, { x: 690, y: 745 }]
+  },
+  {
+    id: 'khalid',
+    name: 'Santri Khalid',
+    kind: 'kid',
+    arab: 'أَقْرَأُ الْكِتَابَ فِي الْمَكْتَبَةِ',
+    indo: 'Aku suka membaca kitab di Maktabah Ilmu!',
+    robe: '#0d9488',
+    accent: '#fef3c7',
+    path: [{ x: 440, y: 315 }, { x: 580, y: 315 }]
   }
 ];
 
@@ -870,7 +1062,7 @@ export function updateGameProfile(profile, runResult = {}) {
   };
 }
 
-export function purchaseShopItem(profile, itemType, itemId) {
+export function purchaseShopItem(profile, itemType, itemId, hasDiscount = false) {
   const base = Object.assign({}, DEFAULT_GAME_PROFILE, profile || {});
   const ownedCostumes = Array.isArray(base.ownedCostumes) ? base.ownedCostumes.slice() : ['classic'];
   const ownedPets = Array.isArray(base.ownedPets) ? base.ownedPets.slice() : [];
@@ -881,16 +1073,18 @@ export function purchaseShopItem(profile, itemType, itemId) {
     if (ownedCostumes.includes(item.id)) {
       return { ok: true, alreadyOwned: true, profile: { ...base, ownedCostumes, equippedCostume: item.id } };
     }
-    if (base.coins < item.cost) {
-      return { ok: false, error: `Koin kurang! Butuh ${item.cost} Koin.`, profile: base };
+    const finalCost = applyShopDiscount(item.cost, hasDiscount);
+    if (base.coins < finalCost) {
+      return { ok: false, error: `Koin kurang! Butuh ${finalCost} Koin.`, profile: base };
     }
     ownedCostumes.push(item.id);
     return {
       ok: true,
       purchased: item,
+      paidCoins: finalCost,
       profile: {
         ...base,
-        coins: base.coins - item.cost,
+        coins: base.coins - finalCost,
         ownedCostumes,
         equippedCostume: item.id
       }
@@ -903,16 +1097,18 @@ export function purchaseShopItem(profile, itemType, itemId) {
     if (item.id === 'none' || ownedPets.includes(item.id)) {
       return { ok: true, alreadyOwned: true, profile: { ...base, ownedPets, equippedPet: item.id } };
     }
-    if (base.coins < item.cost) {
-      return { ok: false, error: `Koin kurang! Butuh ${item.cost} Koin.`, profile: base };
+    const finalCost = applyShopDiscount(item.cost, hasDiscount);
+    if (base.coins < finalCost) {
+      return { ok: false, error: `Koin kurang! Butuh ${finalCost} Koin.`, profile: base };
     }
     ownedPets.push(item.id);
     return {
       ok: true,
       purchased: item,
+      paidCoins: finalCost,
       profile: {
         ...base,
-        coins: base.coins - item.cost,
+        coins: base.coins - finalCost,
         ownedPets,
         equippedPet: item.id
       }
@@ -1085,6 +1281,28 @@ export function resolveSoccerShot(playerDir, keeperDir, isCorrect) {
     return { outcome: 'saved', goal: false, label: 'Kiper menepis tendanganmu! Pilih sudut lain!' };
   }
   return { outcome: 'goal', goal: true, label: 'GOOOL! Tendangan tepat sasaran!' };
+}
+
+export function computeCameraViewport(
+  heroX,
+  heroY,
+  worldW = VILLAGE_WORLD.w,
+  worldH = VILLAGE_WORLD.h,
+  viewW = VILLAGE_WORLD.viewW,
+  viewH = VILLAGE_WORLD.viewH
+) {
+  const maxX = Math.max(0, worldW - viewW);
+  const maxY = Math.max(0, worldH - viewH);
+  return {
+    camX: Math.max(0, Math.min(maxX, Math.round(heroX - viewW / 2))),
+    camY: Math.max(0, Math.min(maxY, Math.round(heroY - viewH / 2)))
+  };
+}
+
+export function applyShopDiscount(cost, hasDiscount = false) {
+  const safeCost = Math.max(0, Math.round(Number(cost) || 0));
+  if (!hasDiscount || safeCost === 0) return safeCost;
+  return Math.max(1, Math.round(safeCost * 0.8));
 }
 
 export function findNearestVillageZone(px, py, zones = VILLAGE_ZONES) {
@@ -1313,6 +1531,442 @@ export function computeSafeZoneRadius(elapsedSec, maxSec, startRadius, minRadius
   const progress = Math.min(1, Math.max(0, (Number(elapsedSec) || 0) / safeMax));
   return Math.max(minRadius, startRadius - progress * (startRadius - minRadius));
 }
+
+/* ===================== 4 FITUR UTAMA HELPERS (MUFRODAT, BIOSKOP, RODA, STUDIO) ===================== */
+export function getMufrodatKey(item) {
+  if (!item) return '';
+  return `${String(item.cls || '7')}|${String(item.bab || '1')}|${String(item.arab || '').trim()}`;
+}
+
+export function filterMufrodatItems(
+  list,
+  { cls = 'all', bab = 'all', query = '', onlyUnmastered = false, masteredKeys = [] } = {}
+) {
+  const source = Array.isArray(list) ? list : [];
+  const q = String(query || '').trim().toLowerCase();
+  const masteredSet = new Set(Array.isArray(masteredKeys) ? masteredKeys : []);
+  return source.filter(m => {
+    if (!m) return false;
+    if (cls && cls !== 'all' && String(m.cls) !== String(cls)) return false;
+    if (bab && bab !== 'all' && String(m.bab) !== String(bab)) return false;
+    if (onlyUnmastered && masteredSet.has(getMufrodatKey(m))) return false;
+    if (q) {
+      const hay = `${m.text || ''} ${m.latin || ''} ${m.exampleMeaning || ''}`.toLowerCase();
+      const arHay = `${m.arab || ''} ${m.example || ''}`;
+      if (!hay.includes(q) && !arHay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+export function getMufrodatMasteryStats(list, masteredKeys = []) {
+  const source = Array.isArray(list) ? list : [];
+  const masteredSet = new Set(Array.isArray(masteredKeys) ? masteredKeys : []);
+  const total = source.length;
+  const mastered = source.reduce((acc, m) => acc + (masteredSet.has(getMufrodatKey(m)) ? 1 : 0), 0);
+  const pct = total ? Math.round((mastered / total) * 100) : 0;
+  return { total, mastered, pct };
+}
+
+export function normalizeVideoItem(v) {
+  const item = v && typeof v === 'object' ? v : {};
+  const cls = ['7', '8', '9'].includes(String(item.cls)) ? String(item.cls) : 'all';
+  const category = item.category && String(item.category).trim() ? String(item.category).trim() : 'Materi Kelas';
+  const desc = item.desc && String(item.desc).trim()
+    ? String(item.desc).trim()
+    : 'Simak tayangan video bahasa Arab ini lalu uji pemahamanmu lewat kuis singkat.';
+  const keywords = Array.isArray(item.keywords)
+    ? item.keywords.filter(k => k && k.arab && k.text).slice(0, 6)
+    : [];
+  return {
+    title: String(item.title || 'Video Bahasa Arab').trim(),
+    url: String(item.url || '').trim(),
+    cls,
+    category,
+    desc,
+    keywords
+  };
+}
+
+export function filterVideos(videos, { cls = 'all', category = 'Semua', query = '' } = {}) {
+  const list = (Array.isArray(videos) ? videos : []).map(normalizeVideoItem);
+  const q = String(query || '').trim().toLowerCase();
+  return list.filter(v => {
+    if (cls && cls !== 'all' && v.cls !== 'all' && String(v.cls) !== String(cls)) return false;
+    if (category && category !== 'Semua' && v.category !== category) return false;
+    if (q && !`${v.title} ${v.desc} ${v.category}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+export function formatGroupsForCopy(groups) {
+  if (!Array.isArray(groups) || !groups.length) return '';
+  return groups
+    .map((members, idx) => `Kelompok ${idx + 1}: ${(members || []).join(', ')}`)
+    .join('\n');
+}
+
+export function reorderArrayItem(arr, index, dir) {
+  if (!Array.isArray(arr)) return [];
+  const next = arr.slice();
+  const targetIdx = index + dir;
+  if (index < 0 || index >= next.length || targetIdx < 0 || targetIdx >= next.length) {
+    return next;
+  }
+  const [moved] = next.splice(index, 1);
+  next.splice(targetIdx, 0, moved);
+  return next;
+}
+
+export function pickRandomMufrodatSummary(mufrodatList, count = 3, rng = Math.random) {
+  const pool = (Array.isArray(mufrodatList) && mufrodatList.length ? mufrodatList : DEFAULT_CONFIG.mufrodat).slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const picked = pool.slice(0, Math.min(Math.max(1, count), pool.length));
+  return {
+    items: picked,
+    arabLine: picked.map(w => w.arab).join(' · '),
+    subtitleLine: picked.map(w => `${w.latin || w.arab} (${w.text})`).join(' · '),
+    count: picked.length
+  };
+}
+
+/* ===================== RUANG KELAS HELPERS ===================== */
+export function getMeetingKey(cls, babNo, mtgNo) {
+  return `${String(cls || '7')}|${String(babNo || '1')}|${String(mtgNo || '1')}`;
+}
+
+export function getClassProgressStats(babs, cls, completedKeys = []) {
+  const list = Array.isArray(babs) ? babs : [];
+  const doneSet = new Set(Array.isArray(completedKeys) ? completedKeys : []);
+  let totalMeetings = 0;
+  let completedMeetings = 0;
+  const byBab = {};
+  for (const b of list) {
+    const mts = Array.isArray(b?.pertemuan) ? b.pertemuan : [];
+    const babTotal = mts.length;
+    let babDone = 0;
+    for (const m of mts) {
+      if (doneSet.has(getMeetingKey(cls, b.no, m?.no))) babDone += 1;
+    }
+    totalMeetings += babTotal;
+    completedMeetings += babDone;
+    byBab[String(b?.no || '')] = {
+      total: babTotal,
+      completed: babDone,
+      pct: babTotal ? Math.round((babDone / babTotal) * 100) : 0
+    };
+  }
+  const pct = totalMeetings ? Math.round((completedMeetings / totalMeetings) * 100) : 0;
+  return { totalMeetings, completedMeetings, pct, byBab };
+}
+
+export function parseHiwarLines(text) {
+  return String(text || '')
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(line => {
+      const parts = line.split('|').map(p => p.trim());
+      if (parts.length >= 3) {
+        return { speaker: parts[0] || 'Santri', arab: parts[1], indo: parts.slice(2).join(' | ') };
+      }
+      if (parts.length === 2) {
+        return { speaker: 'Dialog', arab: parts[0], indo: parts[1] };
+      }
+      return { speaker: 'Dialog', arab: parts[0], indo: '' };
+    })
+    .filter(item => item.arab);
+}
+
+export function formatHiwarLines(hiwarList) {
+  if (!Array.isArray(hiwarList)) return '';
+  return hiwarList
+    .filter(h => h && (h.arab || h.indo))
+    .map(h => `${String(h.speaker || 'Santri').trim()} | ${String(h.arab || '').trim()} | ${String(h.indo || '').trim()}`)
+    .join('\n');
+}
+
+export function getClassroomMufrodat(mufrodatList, cls, babNo) {
+  const source = Array.isArray(mufrodatList) ? mufrodatList : [];
+  const inClass = source.filter(m => m && String(m.cls) === String(cls));
+  const exact = inClass.filter(m => String(m.bab) === String(babNo));
+  return {
+    items: exact.length ? exact : inClass,
+    isFallbackClassPool: !exact.length && inClass.length > 0
+  };
+}
+
+export function getClassroomQuizPool(configObj, cls, babNo, count = 5, rng = Math.random) {
+  const quizList = Array.isArray(configObj?.quizBank) ? configObj.quizBank : DEFAULT_CONFIG.quizBank;
+  const mufList = Array.isArray(configObj?.mufrodat) ? configObj.mufrodat : DEFAULT_CONFIG.mufrodat;
+
+  const exactQuiz = quizList.filter(q => String(q.cls) === String(cls) && String(q.bab) === String(babNo));
+  const classQuiz = exactQuiz.length ? exactQuiz : quizList.filter(q => String(q.cls) === String(cls));
+
+  const questions = [];
+  const usedKeys = new Set();
+
+  for (const item of classQuiz) {
+    const cleanOpts = (item.options || []).slice(0, 4).map((text, idx) => ({
+      text: String(text || `Pilihan ${idx + 1}`),
+      isCorrect: idx === Number(item.correctIndex || 0)
+    }));
+    while (cleanOpts.length < 4) cleanOpts.push({ text: `Pilihan ${cleanOpts.length + 1}`, isCorrect: false });
+    for (let i = cleanOpts.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [cleanOpts[i], cleanOpts[j]] = [cleanOpts[j], cleanOpts[i]];
+    }
+    const correctIndex = cleanOpts.findIndex(o => o.isCorrect);
+    const key = item.id || item.question;
+    usedKeys.add(key);
+    questions.push({
+      kind: 'materi',
+      key,
+      topic: item.topic || `Bab ${item.bab || babNo || 1}`,
+      arab: item.arab || '',
+      prompt: item.question,
+      options: cleanOpts,
+      correctIndex
+    });
+    if (questions.length >= count) break;
+  }
+
+  let guard = 0;
+  const classMuf = getClassroomMufrodat(mufList, cls, babNo).items;
+  while (questions.length < count && classMuf.length > 0 && guard < 12) {
+    guard += 1;
+    const recentArabs = questions.filter(q => q.kind === 'mufrodat').map(q => q.arab);
+    const muf = buildMufrodatQuestion(classMuf, cls, recentArabs, rng);
+    const key = `muf|${muf.target.arab}`;
+    if (usedKeys.has(key) && recentArabs.length < classMuf.length) continue;
+    usedKeys.add(key);
+    questions.push({
+      kind: 'mufrodat',
+      key,
+      topic: `Mufrodat Kelas ${cls}`,
+      arab: muf.target.arab,
+      prompt: `Pilih arti yang paling tepat untuk kata "${muf.target.latin || muf.target.arab}"`,
+      options: muf.options,
+      correctIndex: muf.correctIndex
+    });
+  }
+
+  return questions.slice(0, count);
+}
+
+export function evaluateStudentPerformance(student, kkm = 75) {
+  const items = Array.isArray(student?.nilai) ? student.nilai : [];
+  const safeKkm = Math.max(1, Number(kkm) || 75);
+  if (!items.length) {
+    return {
+      count: 0,
+      avg: 0,
+      highest: 0,
+      lowest: 0,
+      kkm: safeKkm,
+      passed: false,
+      statusCode: 'empty',
+      statusLabel: 'Belum Ada Nilai',
+      summaryMessage: 'Guru belum menginput nilai tugas atau evaluasi. Tetap semangat belajar!'
+    };
+  }
+  const vals = items.map(x => num(x?.val));
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const highest = Math.max(...vals);
+  const lowest = Math.min(...vals);
+  const passed = avg >= safeKkm;
+  let statusCode = 'remedial';
+  let statusLabel = 'Perlu Pengayaan';
+  let summaryMessage = 'Terus tingkatkan hafalan mufrodat dan ulangi kuis latihan agar melampaui KKM!';
+  if (avg >= 90) {
+    statusCode = 'excellent';
+    statusLabel = 'Mumtaz (Melampaui KKM)';
+    summaryMessage = 'MasyaAllah, capaian nilaimu sangat membanggakan! Pertahankan konsistensimu.';
+  } else if (passed) {
+    statusCode = 'passed';
+    statusLabel = 'Tuntas KKM';
+    summaryMessage = 'Alhamdulillah, rata-rata nilaimu sudah tuntas KKM. Lanjutkan berlatih hiwar!';
+  }
+  return {
+    count: items.length,
+    avg,
+    highest,
+    lowest,
+    kkm: safeKkm,
+    passed,
+    statusCode,
+    statusLabel,
+    summaryMessage
+  };
+}
+
+/* ===================== DAPUR ADMIN HELPERS ===================== */
+export function computeAdminOverviewStats(configObj, studentsMap) {
+  const cfg = configObj || DEFAULT_CONFIG;
+  const students = Object.values(studentsMap || {});
+  const studentsByClass = { '7': 0, '8': 0, '9': 0 };
+  let totalScoresLogged = 0;
+
+  for (const s of students) {
+    const c = String(s?.cls || '');
+    if (c === '7' || c === '8' || c === '9') studentsByClass[c] += 1;
+    totalScoresLogged += Array.isArray(s?.nilai) ? s.nilai.length : 0;
+  }
+
+  let totalBabs = 0;
+  let totalMeetings = 0;
+  for (const c of ['7', '8', '9']) {
+    const babs = Array.isArray(cfg?.bab?.[c]) ? cfg.bab[c] : [];
+    totalBabs += babs.length;
+    for (const b of babs) {
+      totalMeetings += Array.isArray(b?.pertemuan) ? b.pertemuan.length : 0;
+    }
+  }
+
+  return {
+    totalStudents: students.length,
+    studentsByClass,
+    totalBabs,
+    totalMeetings,
+    totalMufrodat: Array.isArray(cfg?.mufrodat) ? cfg.mufrodat.length : 0,
+    totalQuiz: Array.isArray(cfg?.quizBank) ? cfg.quizBank.length : 0,
+    totalVideos: Array.isArray(cfg?.videos) ? cfg.videos.length : 0,
+    totalBanners: Array.isArray(cfg?.banners) ? cfg.banners.length : 0,
+    totalScoresLogged
+  };
+}
+
+function escapeCsvCell(value) {
+  let str = String(value == null ? '' : value);
+  if (/^[=+\-@]/.test(str)) str = "'" + str;
+  if (/[",\n\r]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
+  return str;
+}
+
+export function buildClassGradesCsv(studentsMap, cls = 'all', kkm = 75) {
+  const safeKkm = Math.max(1, Number(kkm) || 75);
+  const rows = Object.values(studentsMap || {})
+    .filter(s => s && (cls === 'all' || String(s.cls) === String(cls)))
+    .sort((a, b) => String(a.cls).localeCompare(String(b.cls)) || String(a.name || '').localeCompare(String(b.name || '')));
+
+  const header = ['NISN', 'Nama Siswa', 'Kelas', 'Jumlah Nilai', 'Rata-rata', 'Nilai Tertinggi', 'Status KKM', 'Riwayat Nilai'];
+  const lines = [header.map(escapeCsvCell).join(',')];
+
+  for (const s of rows) {
+    const evalRes = evaluateStudentPerformance(s, safeKkm);
+    const history = (s.nilai || [])
+      .map(n => `${n.ket || 'Tugas'} (${n.val}${n.tgl ? ', ' + n.tgl : ''})`)
+      .join(' | ');
+    lines.push(
+      [
+        s.nisn || '',
+        s.name || '',
+        'Kelas ' + (s.cls || ''),
+        evalRes.count,
+        evalRes.count ? evalRes.avg.toFixed(1) : '-',
+        evalRes.count ? evalRes.highest : '-',
+        evalRes.statusLabel,
+        history || '-'
+      ]
+        .map(escapeCsvCell)
+        .join(',')
+    );
+  }
+  return lines.join('\n');
+}
+
+export function filterQuizItems(quizList, { cls = 'all', bab = 'all', query = '' } = {}) {
+  const source = Array.isArray(quizList) ? quizList : [];
+  const q = String(query || '').trim().toLowerCase();
+  const out = [];
+  source.forEach((item, index) => {
+    if (!item) return;
+    if (cls && cls !== 'all' && String(item.cls) !== String(cls)) return;
+    if (bab && bab !== 'all' && String(item.bab || '1') !== String(bab)) return;
+    if (q) {
+      const hay = `${item.topic || ''} ${item.question || ''} ${(item.options || []).join(' ')}`.toLowerCase();
+      const arHay = String(item.arab || '');
+      if (!hay.includes(q) && !arHay.includes(q)) return;
+    }
+    out.push({ item, index });
+  });
+  return out;
+}
+
+export function applyBulkGrades(studentsMap, entries, { ket, tgl }) {
+  const cleanKet = String(ket || '').trim();
+  const cleanTgl = String(tgl || '').trim();
+  if (!cleanKet) {
+    return { ok: false, error: 'Isi keterangan penilaian terlebih dahulu (mis. UTS Ganjil).', updatedStudents: [], count: 0 };
+  }
+  const updatedStudents = [];
+  for (const entry of entries || []) {
+    const raw = String(entry?.rawVal ?? '').trim();
+    if (!raw) continue;
+    const val = Number(raw);
+    if (!Number.isFinite(val) || val < 0 || val > 100) {
+      return {
+        ok: false,
+        error: `Nilai untuk ${entry?.name || entry?.nisn || 'siswa'} harus angka 0–100.`,
+        updatedStudents: [],
+        count: 0
+      };
+    }
+    const base = studentsMap?.[entry.nisn];
+    if (!base) continue;
+    const nextStudent = clone(base);
+    nextStudent.nilai = Array.isArray(nextStudent.nilai) ? nextStudent.nilai : [];
+    nextStudent.nilai.push({ ket: cleanKet, val, tgl: cleanTgl });
+    updatedStudents.push(nextStudent);
+  }
+  if (!updatedStudents.length) {
+    return { ok: false, error: 'Isi minimal satu nilai siswa sebelum menyimpan.', updatedStudents: [], count: 0 };
+  }
+  return { ok: true, updatedStudents, count: updatedStudents.length };
+}
+
+export function validateBackupPayload(rawObj) {
+  if (!rawObj || typeof rawObj !== 'object' || Array.isArray(rawObj)) {
+    return { ok: false, error: 'Format file cadangan tidak valid.' };
+  }
+  const hasConfig = rawObj.config && typeof rawObj.config === 'object' && !Array.isArray(rawObj.config);
+  const hasStudents = rawObj.students && typeof rawObj.students === 'object' && !Array.isArray(rawObj.students);
+  if (!hasConfig && !hasStudents) {
+    return { ok: false, error: 'File cadangan tidak berisi data konfigurasi maupun data siswa.' };
+  }
+  const nextConfig = hasConfig ? mergeConfig(rawObj.config) : null;
+  const cleanStudents = {};
+  if (hasStudents) {
+    for (const [k, s] of Object.entries(rawObj.students)) {
+      if (!s || typeof s !== 'object') continue;
+      const nisn = sanitizeNisn(s.nisn || k);
+      const name = String(s.name || '').trim();
+      const cls = ['7', '8', '9'].includes(String(s.cls)) ? String(s.cls) : '7';
+      if (!nisn || !name) continue;
+      const nilai = Array.isArray(s.nilai)
+        ? s.nilai
+            .filter(n => n && !isNaN(Number(n.val)))
+            .map(n => ({
+              ket: String(n.ket || 'Penilaian').trim(),
+              val: Math.max(0, Math.min(100, Number(n.val))),
+              tgl: String(n.tgl || '').trim()
+            }))
+        : [];
+      cleanStudents[nisn] = { nisn, name, cls, nilai };
+    }
+  }
+  return {
+    ok: true,
+    config: nextConfig,
+    students: cleanStudents,
+    studentCount: Object.keys(cleanStudents).length
+  };
+}
+
+
 
 
 

@@ -28,7 +28,12 @@ export const state = {
   activeView: 'dashboard',
   activeClass: null,
   activeBab: 0,
-  mfCls: '7',
+  crTab: 'materi',
+  mfCls: 'all',
+  mfMode: 'list',
+  mfOnlyUnmastered: false,
+  mfCardIdx: 0,
+  mfCardFlipped: false,
   mahf: 0,
   welcomeIdx: 0,
   bannerIdx: 0,
@@ -37,10 +42,58 @@ export const state = {
 
 export const PREF_KEY = 'mimha_prefs_v1';
 export const GAME_PROFILE_KEY = 'mimha_game_profile_v1';
+export const MASTERED_MUFRODAT_KEY = 'mimha_mastered_mufrodat_v1';
+export const CLASS_PROGRESS_KEY = 'mimha_class_progress_v1';
 export let prefs = Object.assign(
   { dark: false, theme: 'sky', scale: 1, sound: true, harakat: true },
   safeParse(lsGet(PREF_KEY)) || {}
 );
+
+export let masteredMufrodat = Array.isArray(safeParse(lsGet(MASTERED_MUFRODAT_KEY)))
+  ? safeParse(lsGet(MASTERED_MUFRODAT_KEY)).filter(Boolean)
+  : [];
+
+export function isMufrodatMastered(key) {
+  return !!key && masteredMufrodat.includes(key);
+}
+
+export function toggleMasteredMufrodat(key) {
+  if (!key) return false;
+  const idx = masteredMufrodat.indexOf(key);
+  let nextState = false;
+  if (idx >= 0) {
+    masteredMufrodat.splice(idx, 1);
+    nextState = false;
+  } else {
+    masteredMufrodat.push(key);
+    nextState = true;
+  }
+  lsSet(MASTERED_MUFRODAT_KEY, JSON.stringify(masteredMufrodat));
+  return nextState;
+}
+
+export let completedMeetings = Array.isArray(safeParse(lsGet(CLASS_PROGRESS_KEY)))
+  ? safeParse(lsGet(CLASS_PROGRESS_KEY)).filter(Boolean)
+  : [];
+
+export function isMeetingCompleted(key) {
+  return !!key && completedMeetings.includes(key);
+}
+
+export function toggleMeetingCompleted(key) {
+  if (!key) return false;
+  const idx = completedMeetings.indexOf(key);
+  let nextState = false;
+  if (idx >= 0) {
+    completedMeetings.splice(idx, 1);
+    nextState = false;
+  } else {
+    completedMeetings.push(key);
+    nextState = true;
+  }
+  lsSet(CLASS_PROGRESS_KEY, JSON.stringify(completedMeetings));
+  return nextState;
+}
 
 export let gameProfile = Object.assign(
   {},
@@ -66,6 +119,9 @@ gameProfile.livestock = Object.assign(createDefaultLivestock(), gameProfile.live
 if (!Array.isArray(gameProfile.greetedNpcs)) {
   gameProfile.greetedNpcs = [];
 }
+gameProfile.dishesCooked = Math.max(0, Number(gameProfile.dishesCooked) || 0);
+gameProfile.scholarStars = Math.max(0, Number(gameProfile.scholarStars) || 0);
+gameProfile.relicsCount = Math.max(0, Number(gameProfile.relicsCount) || 0);
 
 export function setGameProfilePref(patch) {
   gameProfile = Object.assign({}, gameProfile, patch);
@@ -90,15 +146,43 @@ export const authState = {
 };
 
 export const adminState = {
-  tab: 'branding',
+  tab: 'ringkasan',
   jCls: '7',
   nCls: '7',
+  nMode: 'single',
   nSel: null,
   sFilter: 'all',
   mCls: '7',
   mBab: 'all',
-  qCls: '7'
+  mQuery: '',
+  mEditIdx: null,
+  qCls: '7',
+  qBab: 'all',
+  qQuery: '',
+  qEditIdx: null
 };
+
+export const LOCAL_ADMIN_AUTH_KEY = 'mimha_local_admin_auth_v1';
+
+export function getLocalAdminCreds() {
+  const saved = safeParse(lsGet(LOCAL_ADMIN_AUTH_KEY));
+  if (saved && typeof saved.user === 'string' && saved.user.trim() && typeof saved.pass === 'string' && saved.pass) {
+    return { user: saved.user.trim(), pass: saved.pass, isDefault: false };
+  }
+  return { user: 'admin', pass: 'admin', isDefault: true };
+}
+
+export function saveLocalAdminCreds(user, pass) {
+  const cleanUser = String(user || '').trim();
+  const cleanPass = String(pass || '');
+  if (!cleanUser || cleanPass.length < 4) return false;
+  lsSet(LOCAL_ADMIN_AUTH_KEY, JSON.stringify({ user: cleanUser, pass: cleanPass }));
+  return true;
+}
+
+export function resetLocalAdminCreds() {
+  try { localStorage.removeItem(LOCAL_ADMIN_AUTH_KEY); } catch { /* ignore */ }
+}
 
 export function lsGet(k) {
   try { return localStorage.getItem(k); } catch { return null; }

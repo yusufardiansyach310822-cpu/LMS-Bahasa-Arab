@@ -1,10 +1,14 @@
 import {
   ASSET_PATHS,
   DEFAULT_BANNERS,
+  POSTER_ARAB_FONTS,
+  POSTER_STICKERS,
   POSTER_TEMPLATES,
   POSTER_THEMES,
   clone,
   esc,
+  pickRandomMufrodatSummary,
+  reorderArrayItem,
   validateBannerInput,
   wrapWordsByLimit
 } from './logic.js';
@@ -26,6 +30,9 @@ function loadImageCached(src) {
   return p;
 }
 
+let posterRenderSeq = 0;
+let editingBannerIdx = null;
+
 export const posterDraft = {
   format: '16:9',
   theme: 'sapphire',
@@ -34,10 +41,14 @@ export const posterDraft = {
   title: POSTER_TEMPLATES[0].title,
   subtitle: POSTER_TEMPLATES[0].subtitle,
   footer: POSTER_TEMPLATES[0].footer,
+  arabFont: 'ruqaa',
+  arabSize: 'md',
+  sticker: 'moon',
   showFrame: true,
   showLanterns: true,
   showEmblem: true,
-  customBg: ''
+  customBg: '',
+  customPhoto: ''
 };
 
 export function initPosterStudio() {
@@ -61,6 +72,14 @@ export function initPosterStudio() {
       .join('');
   }
 
+  const stBox = $('poster-stickers');
+  if (stBox) {
+    stBox.innerHTML = POSTER_STICKERS.map(
+      st =>
+        `<button type="button" class="studio-chip ${posterDraft.sticker === st.id ? 'on' : ''}" data-pstk="${st.id}" onclick="window.app.setPosterSticker('${st.id}')">${esc(st.label)}</button>`
+    ).join('');
+  }
+
   syncPosterInputs();
   renderPosterCanvas();
   renderInstalledBannersList();
@@ -72,14 +91,33 @@ function syncPosterInputs() {
   if ($('ps-title')) $('ps-title').value = posterDraft.title;
   if ($('ps-subtitle')) $('ps-subtitle').value = posterDraft.subtitle;
   if ($('ps-footer')) $('ps-footer').value = posterDraft.footer;
+  if ($('ps-arab-font')) $('ps-arab-font').value = posterDraft.arabFont;
   if ($('ps-frame')) $('ps-frame').checked = posterDraft.showFrame;
   if ($('ps-lanterns')) $('ps-lanterns').checked = posterDraft.showLanterns;
   if ($('ps-emblem')) $('ps-emblem').checked = posterDraft.showEmblem;
+  if ($('btn-clear-ps-photo')) $('btn-clear-ps-photo').classList.toggle('hidden', !posterDraft.customPhoto);
+
+  const editBadge = $('poster-edit-badge');
+  if (editBadge) editBadge.classList.toggle('hidden', editingBannerIdx === null);
+  const pubBtn = $('btn-publish-poster');
+  if (pubBtn) {
+    pubBtn.innerHTML =
+      editingBannerIdx !== null
+        ? '<i class="fas fa-check" aria-hidden="true"></i> Simpan Perubahan Banner'
+        : '<i class="fas fa-thumbtack" aria-hidden="true"></i> Pasang ke Halaman Utama';
+  }
+
   document.querySelectorAll('[data-pfmt]').forEach(b => {
     b.classList.toggle('on', b.dataset.pfmt === posterDraft.format);
   });
   document.querySelectorAll('[data-pt]').forEach(b => {
     b.classList.toggle('on', b.dataset.pt === posterDraft.theme);
+  });
+  document.querySelectorAll('[data-pasz]').forEach(b => {
+    b.classList.toggle('on', b.dataset.pasz === posterDraft.arabSize);
+  });
+  document.querySelectorAll('[data-pstk]').forEach(b => {
+    b.classList.toggle('on', b.dataset.pstk === posterDraft.sticker);
   });
 }
 
@@ -97,11 +135,30 @@ export function setPosterTheme(themeKey) {
   renderPosterCanvas();
 }
 
+export function setPosterArabFont(fontKey) {
+  posterDraft.arabFont = POSTER_ARAB_FONTS.some(f => f.id === fontKey) ? fontKey : 'ruqaa';
+  syncPosterInputs();
+  renderPosterCanvas();
+}
+
+export function setPosterArabSize(sz) {
+  posterDraft.arabSize = ['sm', 'md', 'lg'].includes(sz) ? sz : 'md';
+  syncPosterInputs();
+  renderPosterCanvas();
+}
+
+export function setPosterSticker(st) {
+  posterDraft.sticker = POSTER_STICKERS.some(s => s.id === st) ? st : 'none';
+  syncPosterInputs();
+  renderPosterCanvas();
+}
+
 export function applyPosterTemplate(id) {
   const t = POSTER_TEMPLATES.find(x => x.id === id);
   if (!t) return;
   posterDraft.format = t.format;
   posterDraft.theme = t.theme;
+  posterDraft.sticker = t.sticker || 'none';
   posterDraft.kicker = t.kicker;
   posterDraft.arab = t.arab;
   posterDraft.title = t.title;
@@ -110,6 +167,18 @@ export function applyPosterTemplate(id) {
   posterDraft.customBg = '';
   syncPosterInputs();
   renderPosterCanvas();
+}
+
+export function pullRandomMufrodatToPoster() {
+  const picked = pickRandomMufrodatSummary(config.mufrodat, 3);
+  posterDraft.arab = picked.arabLine;
+  posterDraft.subtitle = picked.subtitleLine;
+  if (!posterDraft.title.trim() || posterDraft.title.includes('Semangat')) {
+    posterDraft.title = `${picked.count} Mufrodat Pilihan Hari Ini`;
+  }
+  syncPosterInputs();
+  renderPosterCanvas();
+  toast(`${picked.count} mufrodat acak dimasukkan ke poster!`, 'ok');
 }
 
 export function updatePosterDraftFromInputs() {
@@ -153,6 +222,29 @@ export function clearPosterCustomBg() {
   renderPosterCanvas();
 }
 
+export function handlePosterPhotoUpload(file) {
+  if (!file) return;
+  if (file.size > 2.5 * 1024 * 1024) {
+    toast('Ukuran foto maksimal 2.5 MB', 'err');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    posterDraft.customPhoto = String(reader.result || '');
+    syncPosterInputs();
+    renderPosterCanvas();
+    toast('Foto berhasil ditambahkan ke poster', 'ok');
+  };
+  reader.readAsDataURL(file);
+}
+
+export function clearPosterPhoto() {
+  posterDraft.customPhoto = '';
+  if ($('ps-photo-upload')) $('ps-photo-upload').value = '';
+  syncPosterInputs();
+  renderPosterCanvas();
+}
+
 function drawGeometricBorder(ctx, w, h, color, pad) {
   ctx.save();
   ctx.strokeStyle = color;
@@ -163,7 +255,6 @@ function drawGeometricBorder(ctx, w, h, color, pad) {
   ctx.globalAlpha = 0.4;
   ctx.strokeRect(pad + 10, pad + 10, w - (pad + 10) * 2, h - (pad + 10) * 2);
 
-  // Corner diamonds
   const corners = [
     [pad, pad],
     [w - pad, pad],
@@ -211,42 +302,124 @@ function drawLantern(ctx, x, topY, len, scale, color) {
   ctx.restore();
 }
 
+function drawIslamicSticker(ctx, stickerId, W, H, isPortrait, accent) {
+  if (!stickerId || stickerId === 'none') return;
+  ctx.save();
+  ctx.fillStyle = accent;
+  ctx.strokeStyle = accent;
+
+  if (stickerId === 'moon') {
+    const r = isPortrait ? 38 : 34;
+    const size = r * 3;
+    const off = document.createElement('canvas');
+    off.width = size;
+    off.height = size;
+    const octx = off.getContext('2d');
+    const ocx = size / 2;
+    octx.fillStyle = accent;
+    octx.beginPath();
+    octx.arc(ocx, ocx, r, 0, Math.PI * 2);
+    octx.fill();
+    octx.globalCompositeOperation = 'destination-out';
+    octx.beginPath();
+    octx.arc(ocx + r * 0.36, ocx - r * 0.14, r * 0.84, 0, Math.PI * 2);
+    octx.fill();
+    const cx = W - (isPortrait ? 130 : 140);
+    const cy = isPortrait ? 155 : 135;
+    ctx.globalAlpha = 0.94;
+    ctx.drawImage(off, cx - ocx, cy - ocx);
+  } else if (stickerId === 'mosque') {
+    const baseY = H - (isPortrait ? 130 : 96);
+    const cx = W / 2;
+    ctx.globalAlpha = 0.22;
+    ctx.beginPath();
+    ctx.arc(cx, baseY - 26, 46, Math.PI, 0);
+    ctx.lineTo(cx + 68, baseY);
+    ctx.lineTo(cx - 68, baseY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(cx - 88, baseY - 58, 14, 58);
+    ctx.fillRect(cx + 74, baseY - 58, 14, 58);
+  } else if (stickerId === 'stars') {
+    const pts = isPortrait
+      ? [[130, 140], [W - 130, 140], [130, H - 140], [W - 130, H - 140]]
+      : [[110, 110], [W - 110, 110], [110, H - 110], [W - 110, H - 110]];
+    ctx.globalAlpha = 0.78;
+    pts.forEach(([sx, sy]) => {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * Math.PI) / 4;
+        const rad = i % 2 === 0 ? 15 : 6;
+        const px = sx + Math.cos(ang) * rad;
+        const py = sy + Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    });
+  } else if (stickerId === 'ribbon') {
+    const bx = W - (isPortrait ? 128 : 138);
+    const by = isPortrait ? 148 : 122;
+    ctx.globalAlpha = 0.92;
+    ctx.beginPath();
+    ctx.arc(bx, by, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(bx - 12, by + 24);
+    ctx.lineTo(bx - 20, by + 56);
+    ctx.lineTo(bx - 4, by + 44);
+    ctx.lineTo(bx + 12, by + 56);
+    ctx.lineTo(bx + 12, by + 24);
+    ctx.fill();
+    ctx.fillStyle = '#1e293b';
+    ctx.font = 'bold 20px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('★1', bx, by + 1);
+  }
+  ctx.restore();
+}
+
 export async function renderPosterCanvas() {
   const cvs = $('poster-canvas');
   if (!cvs) return;
+  const seq = ++posterRenderSeq;
   const isPortrait = posterDraft.format === '3:4';
   const W = isPortrait ? 900 : 1200;
   const H = isPortrait ? 1200 : 675;
+  const th = POSTER_THEMES[posterDraft.theme] || POSTER_THEMES.sapphire;
+  const bgSrc = posterDraft.customBg || th.bgImage;
+
+  const [bgImg, emblemImg, photoImg] = await Promise.all([
+    bgSrc ? loadImageCached(bgSrc) : Promise.resolve(null),
+    posterDraft.showEmblem ? loadImageCached(ASSET_PATHS.emblem) : Promise.resolve(null),
+    posterDraft.customPhoto ? loadImageCached(posterDraft.customPhoto) : Promise.resolve(null)
+  ]);
+
+  if (seq !== posterRenderSeq) return;
+
   cvs.width = W;
   cvs.height = H;
   cvs.dataset.format = posterDraft.format;
 
   const ctx = cvs.getContext('2d');
-  const th = POSTER_THEMES[posterDraft.theme] || POSTER_THEMES.sapphire;
-
-  // Base gradient
   const grad = ctx.createLinearGradient(0, 0, W, H);
   grad.addColorStop(0, th.bg1);
   grad.addColorStop(1, th.bg2);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
-  // Background image if selected/uploaded
-  const bgSrc = posterDraft.customBg || th.bgImage;
-  if (bgSrc) {
-    const img = await loadImageCached(bgSrc);
-    if (img) {
-      const scale = Math.max(W / img.width, H / img.height);
-      const dw = img.width * scale;
-      const dh = img.height * scale;
-      ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
-      // Contrast scrim so text is always crisp
-      ctx.fillStyle = th.light ? 'rgba(249, 246, 236, 0.72)' : 'rgba(9, 17, 34, 0.64)';
-      ctx.fillRect(0, 0, W, H);
-    }
+  if (bgImg) {
+    const scale = Math.max(W / bgImg.width, H / bgImg.height);
+    const dw = bgImg.width * scale;
+    const dh = bgImg.height * scale;
+    ctx.drawImage(bgImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    ctx.fillStyle = th.light ? 'rgba(249, 246, 236, 0.72)' : 'rgba(9, 17, 34, 0.64)';
+    ctx.fillRect(0, 0, W, H);
   }
 
-  // Subtle decorative glow orbs
   ctx.save();
   ctx.globalAlpha = th.light ? 0.12 : 0.2;
   const g1 = ctx.createRadialGradient(W * 0.85, H * 0.15, 20, W * 0.85, H * 0.15, W * 0.35);
@@ -265,79 +438,106 @@ export async function renderPosterCanvas() {
     drawLantern(ctx, W - (isPortrait ? 115 : 100), isPortrait ? 42 : 30, isPortrait ? 75 : 52, 1.05, th.accent);
   }
 
-  // Optional emblem
-  if (posterDraft.showEmblem) {
-    const emblem = await loadImageCached(ASSET_PATHS.emblem);
-    if (emblem) {
-      const r = isPortrait ? 48 : 38;
-      const ex = W / 2;
-      const ey = isPortrait ? 140 : 96;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(ex, ey, r, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      ctx.drawImage(emblem, ex - r, ey - r, r * 2, r * 2);
-      ctx.restore();
+  drawIslamicSticker(ctx, posterDraft.sticker, W, H, isPortrait, th.accent);
 
-      ctx.save();
-      ctx.strokeStyle = th.accent;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(ex, ey, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
+  if (emblemImg) {
+    const r = isPortrait ? 48 : 38;
+    const ex = W / 2;
+    const ey = isPortrait ? 140 : 96;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(ex, ey, r, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(emblemImg, ex - r, ey - r, r * 2, r * 2);
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = th.accent;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(ex, ey, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
-  // Typography layout
+  if (photoImg) {
+    const pr = isPortrait ? 64 : 58;
+    const px = isPortrait ? W / 2 : 165;
+    const py = isPortrait ? (posterDraft.showEmblem ? 270 : 185) : H / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    const s = Math.max((pr * 2) / photoImg.width, (pr * 2) / photoImg.height);
+    const pw = photoImg.width * s;
+    const ph = photoImg.height * s;
+    ctx.drawImage(photoImg, px - pw / 2, py - ph / 2, pw, ph);
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = th.accent;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(px, py, pr + 2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-
+  const textCenterX = !isPortrait && posterDraft.customPhoto ? W * 0.57 : W / 2;
   let cursorY = posterDraft.showEmblem ? (isPortrait ? 240 : 176) : (isPortrait ? 160 : 120);
+  if (isPortrait && posterDraft.customPhoto) {
+    cursorY += 132;
+  }
 
   if (posterDraft.kicker.trim()) {
     ctx.fillStyle = th.accent;
     ctx.font = `700 ${isPortrait ? 22 : 19}px "Plus Jakarta Sans", sans-serif`;
-    ctx.fillText(posterDraft.kicker.trim().toUpperCase(), W / 2, cursorY);
-    cursorY += isPortrait ? 68 : 54;
+    ctx.fillText(posterDraft.kicker.trim().toUpperCase(), textCenterX, cursorY);
+    cursorY += isPortrait ? 62 : 48;
   }
 
   if (posterDraft.arab.trim()) {
+    const fontEntry = POSTER_ARAB_FONTS.find(f => f.id === posterDraft.arabFont) || POSTER_ARAB_FONTS[0];
+    const szMult = posterDraft.arabSize === 'sm' ? 0.82 : posterDraft.arabSize === 'lg' ? 1.2 : 1.0;
+    const arPx = Math.round((isPortrait ? 64 : 54) * szMult);
+    cursorY += Math.round(arPx * 0.34);
     ctx.fillStyle = th.light ? '#065f46' : '#fde68a';
-    ctx.font = `700 ${isPortrait ? 66 : 56}px "Aref Ruqaa", "Amiri", serif`;
-    const arLines = wrapWordsByLimit(posterDraft.arab.trim(), isPortrait ? 26 : 38);
+    ctx.font = `700 ${arPx}px ${fontEntry.family}`;
+    const arLines = wrapWordsByLimit(posterDraft.arab.trim(), isPortrait ? 24 : 34);
     arLines.slice(0, 2).forEach(line => {
-      ctx.fillText(line, W / 2, cursorY);
-      cursorY += isPortrait ? 86 : 70;
+      ctx.fillText(line, textCenterX, cursorY);
+      cursorY += Math.round(arPx * 1.28);
     });
-    cursorY += 10;
+    cursorY += 12;
   }
 
   if (posterDraft.title.trim()) {
     ctx.fillStyle = th.text;
-    const tSize = isPortrait ? 54 : 46;
+    const tSize = isPortrait ? 52 : 44;
     ctx.font = `800 ${tSize}px "Outfit", "Plus Jakarta Sans", sans-serif`;
-    const tLines = wrapWordsByLimit(posterDraft.title.trim(), isPortrait ? 24 : 34);
+    const tLines = wrapWordsByLimit(posterDraft.title.trim(), isPortrait ? 24 : 32);
     tLines.slice(0, 3).forEach(line => {
-      ctx.fillText(line, W / 2, cursorY);
+      ctx.fillText(line, textCenterX, cursorY);
       cursorY += tSize * 1.24;
     });
-    cursorY += 16;
+    cursorY += 14;
   }
 
   if (posterDraft.subtitle.trim()) {
     ctx.fillStyle = th.subtext;
-    const sSize = isPortrait ? 27 : 23;
+    const sSize = isPortrait ? 26 : 22;
     ctx.font = `500 ${sSize}px "Plus Jakarta Sans", sans-serif`;
-    const sLines = wrapWordsByLimit(posterDraft.subtitle.trim(), isPortrait ? 40 : 58);
+    const sLines = wrapWordsByLimit(posterDraft.subtitle.trim(), isPortrait ? 38 : 52);
     sLines.slice(0, 4).forEach(line => {
-      ctx.fillText(line, W / 2, cursorY);
-      cursorY += sSize * 1.48;
+      ctx.fillText(line, textCenterX, cursorY);
+      cursorY += sSize * 1.46;
     });
   }
 
-  // Footer bar
   if (posterDraft.footer.trim()) {
     const fy = H - (isPortrait ? 92 : 66);
     ctx.save();
@@ -382,8 +582,10 @@ export async function publishPosterToDashboard() {
   const cvs = $('poster-canvas');
   const renderedDataUrl = cvs ? cvs.toDataURL('image/jpeg', 0.86) : '';
   const th = POSTER_THEMES[posterDraft.theme] || POSTER_THEMES.sapphire;
+  const isEditing = editingBannerIdx !== null && config.banners?.[editingBannerIdx];
+
   const item = {
-    id: 'bn-' + Date.now(),
+    id: isEditing ? config.banners[editingBannerIdx].id : 'bn-' + Date.now(),
     format: posterDraft.format,
     theme: posterDraft.theme,
     bgImage: posterDraft.customBg || th.bgImage || ASSET_PATHS.bannerSapphire,
@@ -393,14 +595,64 @@ export async function publishPosterToDashboard() {
     title: check.data.title,
     subtitle: check.data.subtitle,
     footer: posterDraft.footer.trim() || config.pengampu,
-    createdAt: today()
+    createdAt: isEditing ? config.banners[editingBannerIdx].createdAt || today() : today(),
+    draftSnapshot: clone(posterDraft)
   };
 
-  config.banners = [item, ...(config.banners || [])];
-  const saved = await persist('Poster & Banner dipasang ke halaman utama!');
+  if (isEditing) {
+    config.banners[editingBannerIdx] = item;
+    editingBannerIdx = null;
+  } else {
+    config.banners = [item, ...(config.banners || [])];
+  }
+
+  const saved = await persist(isEditing ? 'Perubahan banner disimpan!' : 'Poster & Banner dipasang ke halaman utama!');
   if (saved) {
+    syncPosterInputs();
     renderInstalledBannersList();
   }
+}
+
+export function editInstalledBanner(idx) {
+  const b = (config.banners || [])[idx];
+  if (!b) return;
+  editingBannerIdx = idx;
+  const snap = b.draftSnapshot || {};
+  posterDraft.format = snap.format || b.format || '16:9';
+  posterDraft.theme = snap.theme || b.theme || 'sapphire';
+  posterDraft.kicker = snap.kicker ?? b.kicker ?? '';
+  posterDraft.arab = snap.arab ?? b.arab ?? '';
+  posterDraft.title = snap.title ?? b.title ?? '';
+  posterDraft.subtitle = snap.subtitle ?? b.subtitle ?? '';
+  posterDraft.footer = snap.footer ?? b.footer ?? '';
+  posterDraft.arabFont = snap.arabFont || 'ruqaa';
+  posterDraft.arabSize = snap.arabSize || 'md';
+  posterDraft.sticker = snap.sticker || 'none';
+  posterDraft.showFrame = snap.showFrame ?? true;
+  posterDraft.showLanterns = snap.showLanterns ?? true;
+  posterDraft.showEmblem = snap.showEmblem ?? true;
+  posterDraft.customBg = snap.customBg || '';
+  posterDraft.customPhoto = snap.customPhoto || '';
+
+  syncPosterInputs();
+  renderPosterCanvas();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  toast(`Mengedit "${b.title}" — ubah lalu klik Simpan Perubahan Banner`);
+}
+
+export function cancelEditBanner() {
+  editingBannerIdx = null;
+  syncPosterInputs();
+}
+
+export async function moveInstalledBanner(idx, dir) {
+  const list = config.banners || [];
+  const next = reorderArrayItem(list, idx, dir);
+  if (next === list) return;
+  config.banners = next;
+  if (editingBannerIdx === idx) editingBannerIdx = idx + dir;
+  await persist('Urutan banner diperbarui');
+  renderInstalledBannersList();
 }
 
 export function renderInstalledBannersList() {
@@ -414,7 +666,7 @@ export function renderInstalledBannersList() {
   box.innerHTML = list
     .map(
       (b, idx) => `
-      <div class="installed-banner-row">
+      <div class="installed-banner-row ${editingBannerIdx === idx ? 'is-editing' : ''}">
         <div class="thumb">
           <img src="${esc(b.renderedImage || b.bgImage || ASSET_PATHS.bannerSapphire)}" alt="${esc(b.title)}" referrerpolicy="no-referrer">
         </div>
@@ -424,6 +676,13 @@ export function renderInstalledBannersList() {
           ${b.arab ? `<div class="ar-mini">${esc(b.arab)}</div>` : ''}
         </div>
         <div class="actions">
+          <button type="button" class="btn-soft-sm" ${idx === 0 ? 'disabled' : ''} onclick="window.app.moveInstalledBanner(${idx}, -1)" aria-label="Geser naik ${esc(b.title)}">
+            <i class="fas fa-arrow-up" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="btn-soft-sm" ${idx === list.length - 1 ? 'disabled' : ''} onclick="window.app.moveInstalledBanner(${idx}, 1)" aria-label="Geser turun ${esc(b.title)}">
+            <i class="fas fa-arrow-down" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="btn-soft-sm" onclick="window.app.editInstalledBanner(${idx})">Edit</button>
           <button type="button" class="btn-soft-sm" onclick="window.app.openBannerLightbox(${idx})">Lihat</button>
           <button type="button" class="btn-danger-sm" onclick="window.app.removeBanner(${idx})" aria-label="Hapus ${esc(b.title)}">Hapus</button>
         </div>
@@ -438,11 +697,13 @@ export async function removeBanner(idx) {
   if (!target) return;
   const ok = await confirmDialog(`Hapus banner "${target.title}" dari galeri utama?`, 'Hapus Banner');
   if (!ok) return;
+  if (editingBannerIdx === idx) editingBannerIdx = null;
   config.banners.splice(idx, 1);
   if (!config.banners.length) {
     config.banners = clone(DEFAULT_BANNERS.slice(0, 1));
     toast('Banner default dipertahankan agar galeri tidak kosong');
   }
   await persist('Banner diperbarui');
+  syncPosterInputs();
   renderInstalledBannersList();
 }

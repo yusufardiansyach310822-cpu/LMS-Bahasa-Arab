@@ -1712,12 +1712,15 @@ function renderGameOverModal() {
     </div>
     <div class="gm-modal-actions">
       <button type="button" class="gm-btn-primary" data-start="true" id="gm-btn-retry">Main Lagi</button>
-      <button type="button" class="gm-btn-secondary" id="gm-btn-to-title">Ganti Hero / Mode</button>
+      <button type="button" class="gm-btn-secondary" id="gm-btn-to-title">🗺️ Kembali ke Desa</button>
       <button type="button" class="gm-btn-ghost" id="gm-btn-exit-over">Beranda LMS</button>
     </div>
   `;
   $('gm-btn-retry')?.addEventListener('click', startGame);
-  $('gm-btn-to-title')?.addEventListener('click', showTitleScreen);
+  $('gm-btn-to-title')?.addEventListener('click', () => {
+    syncBodyState('title');
+    openVillageMap();
+  });
   $('gm-btn-exit-over')?.addEventListener('click', exitGameToDashboard);
 }
 
@@ -1802,7 +1805,7 @@ export function mountGameArena({ autostart = false } = {}) {
     setVillageHubRefresh(renderTitleSelections);
     configureVillageMap({
       onExitToTitle: () => {
-        renderTitleSelections();
+        exitGameToDashboard();
       },
       onStartDuel: () => {
         startGame();
@@ -1824,7 +1827,11 @@ export function mountGameArena({ autostart = false } = {}) {
       pauseGame();
     });
     $('gm-btn-mute')?.addEventListener('click', e => toggleMuteInGame(e.currentTarget));
-    $('gm-btn-exit')?.addEventListener('click', exitGameToDashboard);
+    $('gm-btn-exit')?.addEventListener('click', () => {
+      stopGameLoop();
+      syncBodyState('title');
+      openVillageMap();
+    });
     $('gm-btn-speak')?.addEventListener('click', e => {
       e.currentTarget.blur();
       if (sim.question?.speakText) speak(sim.question.speakText);
@@ -1851,7 +1858,11 @@ export function mountGameArena({ autostart = false } = {}) {
 
     $('gm-btn-resume')?.addEventListener('click', resumeGame);
     $('gm-btn-restart-pause')?.addEventListener('click', startGame);
-    $('gm-btn-quit-pause')?.addEventListener('click', exitGameToDashboard);
+    $('gm-btn-quit-pause')?.addEventListener('click', () => {
+      stopGameLoop();
+      syncBodyState('title');
+      openVillageMap();
+    });
 
     window.addEventListener('keydown', e => {
       if (document.body.dataset.gameActive !== 'true') return;
@@ -1919,7 +1930,8 @@ export function mountGameArena({ autostart = false } = {}) {
   if (autostart) {
     startGame();
   } else {
-    showTitleScreen();
+    syncBodyState('title');
+    openVillageMap();
   }
 }
 

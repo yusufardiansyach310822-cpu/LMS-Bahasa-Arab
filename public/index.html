@@ -205,13 +205,13 @@
             <div class="game-poster-scrim" aria-hidden="true"></div>
 
             <div class="game-poster-top">
-              <span class="game-poster-eyebrow">GAME BAHASA ARAB · DUEL KALIGRAFI</span>
+              <span class="game-poster-eyebrow">PETUALANGAN DESA HIKMAH · DUEL &amp; SANTAI</span>
               <span class="game-poster-rank tabular-num" id="poster-game-rank">Lv.1 Santri Pemula · Zaid</span>
             </div>
 
             <div class="game-poster-bottom">
-              <h3>Benteng Hikmah</h3>
-              <p>Duel Benteng, Berkebun Kurma, Mancing Ikan, Adu Cepat 2 Pemain &amp; Toko Kostum—belajar kosakata &amp; materi Arab jadi makin seru!</p>
+              <h3>Desa Hikmah Arabiyyah</h3>
+              <p>Jelajahi Desa Hikmah: Koloseum Duel, Rumah Santri, Kebun, Kolam Mancing, Peternakan Sapi/Kambing/Ayam, Dapur, Sepak Bola &amp; Maktabah!</p>
               <div class="game-poster-stats">
                 <span><i class="fas fa-coins" aria-hidden="true"></i> <strong id="poster-game-coins" class="tabular-num">0</strong> Koin</span>
                 <span aria-hidden="true">·</span>
@@ -219,7 +219,7 @@
               </div>
               <button type="button" class="btn-poster-play" onclick="window.app.openGameArena(false)">
                 <i class="fas fa-play" aria-hidden="true"></i>
-                <span>Masuk Dunia Game!</span>
+                <span>Masuk Desa Hikmah!</span>
               </button>
             </div>
           </article>
@@ -339,7 +339,7 @@
           <div class="ico" style="background:#d1fae5;color:#059669"><i class="fas fa-palette" aria-hidden="true"></i></div>
           <div>
             <h2>Studio Poster &amp; Banner Digital</h2>
-            <div class="vhead-sub">Rancang poster edukasi atau banner LMS lalu pasang ke halaman utama</div>
+            <div class="vhead-sub">Rancang poster edukasi, tarik mufrodat otomatis, tambah stiker Islami &amp; pasang ke beranda</div>
           </div>
         </div>
         <button type="button" class="btn-back" onclick="window.app.switchView('dashboard')">
@@ -350,6 +350,11 @@
       <div class="studio-layout">
         <!-- Controls Panel -->
         <div class="card studio-controls">
+          <div id="poster-edit-badge" class="poster-edit-badge hidden">
+            <span><i class="fas fa-pen-to-square" aria-hidden="true"></i> Sedang mengedit banner terpasang</span>
+            <button type="button" class="btn-soft-sm" onclick="window.app.cancelEditBanner()">Batal Edit</button>
+          </div>
+
           <div class="studio-block">
             <div class="studio-label">1. Pilih Ukuran &amp; Format</div>
             <div class="seg-group">
@@ -368,7 +373,7 @@
             <div id="poster-themes" class="studio-theme-grid"></div>
             <div class="studio-upload-row">
               <label for="ps-upload" class="upload-lbl">
-                <i class="fas fa-image" aria-hidden="true"></i> Unggah Gambar Latar Sendiri
+                <i class="fas fa-image" aria-hidden="true"></i> Unggah Gambar Latar
               </label>
               <input type="file" id="ps-upload" accept="image/*" class="hidden" onchange="window.app.handlePosterBgUpload(this.files[0])">
               <button type="button" class="btn-soft-sm" onclick="window.app.clearPosterCustomBg()">Reset Latar</button>
@@ -381,13 +386,30 @@
           </div>
 
           <div class="studio-block">
-            <label class="studio-label" for="ps-arab">5. Kalimat / Kaligrafi Arab</label>
+            <div class="studio-label-row">
+              <label class="studio-label" for="ps-arab">5. Kalimat / Kaligrafi Arab</label>
+              <button type="button" class="btn-soft-sm" id="btn-pull-mufrodat" onclick="window.app.pullRandomMufrodatToPoster()">
+                <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> Tarik Mufrodat Acak
+              </button>
+            </div>
             <input id="ps-arab" class="fld ar-input" dir="rtl" placeholder="أَهْلاً وَسَهْلاً" oninput="window.app.updatePosterDraftFromInputs()">
             <div class="arab-snippets">
               <button type="button" onclick="window.app.insertPosterArab('أَهْلاً وَسَهْلاً بِكُمْ')">أَهْلاً وَسَهْلاً</button>
               <button type="button" onclick="window.app.insertPosterArab('مَنْ جَدَّ وَجَدَ')">مَنْ جَدَّ وَجَدَ</button>
               <button type="button" onclick="window.app.insertPosterArab('بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ')">بِسْمِ اللَّهِ</button>
               <button type="button" onclick="window.app.insertPosterArab('هَيَّا نَتَعَلَّمُ العَرَبِيَّةَ')">هَيَّا نَتَعَلَّمُ</button>
+            </div>
+            <div class="studio-font-row">
+              <select id="ps-arab-font" aria-label="Gaya Font Kaligrafi Arab" class="fld" onchange="window.app.setPosterArabFont(this.value)">
+                <option value="ruqaa">Font: Aref Ruqaa (Kaligrafi)</option>
+                <option value="amiri">Font: Amiri (Kitab Klasik)</option>
+                <option value="naskh">Font: Naskh Modern (Jelas)</option>
+              </select>
+              <div class="seg-group seg-3" role="group" aria-label="Ukuran Teks Arab">
+                <button type="button" class="seg-btn" data-pasz="sm" onclick="window.app.setPosterArabSize('sm')">Kecil</button>
+                <button type="button" class="seg-btn on" data-pasz="md" onclick="window.app.setPosterArabSize('md')">Sedang</button>
+                <button type="button" class="seg-btn" data-pasz="lg" onclick="window.app.setPosterArabSize('lg')">Besar</button>
+              </div>
             </div>
           </div>
 
@@ -404,6 +426,18 @@
           <div class="studio-block">
             <label class="studio-label" for="ps-footer">8. Tanda Tangan / Footer</label>
             <input id="ps-footer" class="fld" placeholder="Baitul 'Arabiyyah MIMHa" oninput="window.app.updatePosterDraftFromInputs()">
+          </div>
+
+          <div class="studio-block">
+            <div class="studio-label">9. Stiker Islami &amp; Foto Siswa (Opsional)</div>
+            <div id="poster-stickers" class="studio-chips"></div>
+            <div class="studio-upload-row">
+              <label for="ps-photo-upload" class="upload-lbl">
+                <i class="fas fa-user-circle" aria-hidden="true"></i> Unggah Foto Profil / Juara
+              </label>
+              <input type="file" id="ps-photo-upload" accept="image/*" class="hidden" onchange="window.app.handlePosterPhotoUpload(this.files[0])">
+              <button type="button" class="btn-soft-sm hidden" id="btn-clear-ps-photo" onclick="window.app.clearPosterPhoto()">Hapus Foto</button>
+            </div>
           </div>
 
           <div class="studio-block studio-toggles">
@@ -424,7 +458,7 @@
               <canvas id="poster-canvas" data-testid="poster-canvas"></canvas>
             </div>
             <div class="studio-action-bar">
-              <button type="button" class="btn btn-primary-lg" onclick="window.app.publishPosterToDashboard()">
+              <button type="button" class="btn btn-primary-lg" id="btn-publish-poster" onclick="window.app.publishPosterToDashboard()">
                 <i class="fas fa-thumbtack" aria-hidden="true"></i> Pasang ke Halaman Utama
               </button>
               <button type="button" class="btn-back btn-download-png" onclick="window.app.downloadPosterPng()">
@@ -446,22 +480,60 @@
       <div class="vhead">
         <div class="l">
           <div class="ico" style="background:#e0f2fe;color:#0284c7"><i class="fas fa-book" aria-hidden="true"></i></div>
-          <h2>Bank Mufrodat Terpusat</h2>
+          <div>
+            <h2>Bank Mufrodat Terpusat</h2>
+            <div class="vhead-sub">Pelajari kosakata lengkap dengan cara baca latin, contoh kalimat, kartu hafalan, dan audio murojaah</div>
+          </div>
         </div>
         <button type="button" class="btn-back" onclick="window.app.switchView('dashboard')">
           <i class="fas fa-arrow-left" aria-hidden="true"></i> Kembali
         </button>
       </div>
-      <div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
-        <span style="font-size:12px;font-weight:800;color:var(--muted)">Kelas:</span>
-        <button type="button" class="chip" id="mf-c-7" onclick="window.app.renderMufrodat('7')">Kelas 7</button>
-        <button type="button" class="chip" id="mf-c-8" onclick="window.app.renderMufrodat('8')">Kelas 8</button>
-        <button type="button" class="chip" id="mf-c-9" onclick="window.app.renderMufrodat('9')">Kelas 9</button>
-        <select id="mufrodat-bab-filter" aria-label="Filter Bab" class="fld" style="width:auto;margin-left:auto;padding:8px 12px;font-weight:700" onchange="window.app.renderMufrodat()"></select>
-        <input id="mufrodat-search" aria-label="Cari kata mufrodat" class="fld" style="width:190px;padding:8px 12px" placeholder="Cari kata…" oninput="window.app.renderMufrodat()">
+
+      <div class="card muf-toolbar">
+        <div class="muf-filter-row">
+          <span class="muf-lbl">Kelas:</span>
+          <button type="button" class="chip on" id="mf-c-all" onclick="window.app.renderMufrodat('all')">Semua Kelas</button>
+          <button type="button" class="chip" id="mf-c-7" onclick="window.app.renderMufrodat('7')">Kelas 7</button>
+          <button type="button" class="chip" id="mf-c-8" onclick="window.app.renderMufrodat('8')">Kelas 8</button>
+          <button type="button" class="chip" id="mf-c-9" onclick="window.app.renderMufrodat('9')">Kelas 9</button>
+          <select id="mufrodat-bab-filter" aria-label="Filter Bab" class="fld muf-bab-sel" onchange="window.app.renderMufrodat()"></select>
+          <input id="mufrodat-search" aria-label="Cari kata mufrodat" class="fld muf-search-in" placeholder="Cari Arab, latin, atau arti…" oninput="window.app.renderMufrodat()">
+        </div>
+
+        <div class="muf-actions-row">
+          <div id="mufrodat-mastery-wrap" class="muf-mastery-box">
+            <div class="muf-mastery-head">
+              <span><i class="fas fa-award" aria-hidden="true"></i> Progres Hafalan</span>
+              <strong id="mufrodat-mastery-text" class="tabular-num">0 / 0 (0%)</strong>
+            </div>
+            <div class="muf-mastery-track" aria-hidden="true">
+              <div id="mufrodat-mastery-fill" class="muf-mastery-fill" style="width:0%"></div>
+            </div>
+          </div>
+
+          <div class="muf-btn-group">
+            <button type="button" class="chip" id="mf-unmastered-btn" onclick="window.app.toggleUnmasteredOnly()">
+              <i class="fas fa-filter" aria-hidden="true"></i> Belum Hafal Saja
+            </button>
+            <div class="seg-group muf-mode-seg" role="group" aria-label="Mode Tampilan Mufrodat">
+              <button type="button" class="seg-btn on" id="mf-mode-list" onclick="window.app.setMufrodatMode('list')">
+                <i class="fas fa-grip" aria-hidden="true"></i> Daftar Kartu
+              </button>
+              <button type="button" class="seg-btn" id="mf-mode-flashcard" onclick="window.app.setMufrodatMode('flashcard')">
+                <i class="fas fa-clone" aria-hidden="true"></i> Kartu Hafalan
+              </button>
+            </div>
+            <button type="button" class="btn muf-autoplay-btn" id="mf-autoplay-btn" onclick="window.app.toggleMufrodatAutoPlay()">
+              <i class="fas fa-play" aria-hidden="true"></i> Putar Beruntun
+            </button>
+          </div>
+        </div>
       </div>
+
       <div id="mufrodat-count" style="font-size:12.5px;color:var(--muted);font-weight:700"></div>
-      <div id="mufrodat-grid" class="grid3" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px"></div>
+      <div id="mufrodat-flashcard" class="muf-flashcard-stage hidden"></div>
+      <div id="mufrodat-grid" class="muf-grid"></div>
     </div>
 
     <!-- ================= BIOSKOP ================= -->
@@ -469,12 +541,32 @@
       <div class="vhead">
         <div class="l">
           <div class="ico" style="background:#fce7f3;color:#db2777"><i class="fas fa-film" aria-hidden="true"></i></div>
-          <h2>Bioskop Mini</h2>
+          <div>
+            <h2>Bioskop Mini Bahasa Arab</h2>
+            <div class="vhead-sub">Tonton lagu &amp; kartun hiwar, simak kosakata kuncinya, lalu kerjakan kuis video berhadiah Koin Desa</div>
+          </div>
         </div>
-        <button type="button" class="btn-back" onclick="window.app.switchView('dashboard')">
-          <i class="fas fa-arrow-left" aria-hidden="true"></i> Kembali
-        </button>
+        <div class="vhead-actions">
+          <button type="button" class="btn-soft-sm" id="btn-bioskop-admin" onclick="window.app.openBioskopAdmin()">
+            <i class="fas fa-sliders" aria-hidden="true"></i> Kelola Video
+          </button>
+          <button type="button" class="btn-back" onclick="window.app.switchView('dashboard')">
+            <i class="fas fa-arrow-left" aria-hidden="true"></i> Kembali
+          </button>
+        </div>
       </div>
+
+      <div class="card bioskop-filter-bar">
+        <div id="bioskop-cat-filters" class="bioskop-cat-chips"></div>
+        <select id="bioskop-cls-filter" aria-label="Filter Kelas Bioskop" class="fld bioskop-cls-sel" onchange="window.app.setBioskopClass(this.value)">
+          <option value="all">Semua Kelas</option>
+          <option value="7">Kelas 7</option>
+          <option value="8">Kelas 8</option>
+          <option value="9">Kelas 9</option>
+        </select>
+      </div>
+
+      <div id="bioskop-theater" class="bioskop-theater hidden"></div>
       <div id="bioskop-grid" class="grid2"></div>
     </div>
 
@@ -483,28 +575,67 @@
       <div class="vhead">
         <div class="l">
           <div class="ico" style="background:#fef3c7;color:#d97706"><i class="fas fa-dharmachakra" aria-hidden="true"></i></div>
-          <h2>Roda Acak &amp; Pembagi Kelompok</h2>
+          <div>
+            <h2>Roda Acak &amp; Pembagi Kelompok</h2>
+            <div class="vhead-sub">Acak nama siswa atau kata mufrodat Arab, bagi kelompok seimbang, dan beri tantangan instan</div>
+          </div>
         </div>
         <button type="button" class="btn-back" onclick="window.app.switchView('dashboard')">
           <i class="fas fa-arrow-left" aria-hidden="true"></i> Kembali
         </button>
       </div>
-      <div class="grid2">
+
+      <div class="grid2" id="spinner-layout-grid">
         <div class="card" style="display:flex;flex-direction:column;gap:12px">
-          <h3 style="margin:0;font-size:15px;color:var(--p)"><i class="fas fa-users" aria-hidden="true"></i> Data Siswa untuk Diacak</h3>
-          <select id="sp-source" aria-label="Sumber daftar siswa" class="fld" onchange="window.app.loadSpinnerSource()">
-            <option value="manual">Ketik manual</option>
-            <option value="7">Preset Kelas 7</option>
-            <option value="8">Preset Kelas 8</option>
-            <option value="9">Preset Kelas 9</option>
-          </select>
-          <textarea id="spinner-input-names" aria-label="Daftar nama siswa" class="fld" rows="6" oninput="window.app.drawWheel()">Ahmad, Bilal, Umar, Ali, Utsman, Fatimah, Aisyah, Khadijah</textarea>
-          <div style="font-size:11.5px;color:var(--muted)">Pisahkan nama dengan koma. <b id="sp-count"></b></div>
+          <div class="seg-group" role="group" aria-label="Mode Roda Acak">
+            <button type="button" class="seg-btn on" id="sp-mode-names" onclick="window.app.setSpinnerMode('names')">
+              <i class="fas fa-users" aria-hidden="true"></i> Roda Nama Siswa
+            </button>
+            <button type="button" class="seg-btn" id="sp-mode-mufrodat" onclick="window.app.setSpinnerMode('mufrodat')">
+              <i class="fas fa-book-open" aria-hidden="true"></i> Roda Mufrodat Arab
+            </button>
+          </div>
+
+          <div id="sp-names-controls" class="stack3">
+            <div style="display:flex;gap:8px;align-items:center">
+              <select id="sp-source" aria-label="Sumber daftar siswa" class="fld" onchange="window.app.loadSpinnerSource()">
+                <option value="manual">Ketik manual</option>
+                <option value="7">Preset Kelas 7</option>
+                <option value="8">Preset Kelas 8</option>
+                <option value="9">Preset Kelas 9</option>
+              </select>
+              <button type="button" class="btn-soft-sm" id="btn-sp-reset" onclick="window.app.resetSpinnerList()" title="Kembalikan daftar awal" style="flex-shrink:0;padding:10px 12px">
+                <i class="fas fa-rotate-left" aria-hidden="true"></i> Reset
+              </button>
+            </div>
+          </div>
+
+          <div id="sp-mufrodat-controls" class="hidden">
+            <select id="sp-mufrodat-cls" aria-label="Pilih kelas mufrodat untuk roda" class="fld" onchange="window.app.loadSpinnerSource()">
+              <option value="all">Semua Kelas (Mufrodat)</option>
+              <option value="7">Mufrodat Kelas 7</option>
+              <option value="8">Mufrodat Kelas 8</option>
+              <option value="9">Mufrodat Kelas 9</option>
+            </select>
+          </div>
+
+          <textarea id="spinner-input-names" aria-label="Daftar item roda acak" class="fld" rows="5" oninput="window.app.drawWheel()">Ahmad, Bilal, Umar, Ali, Utsman, Fatimah, Aisyah, Khadijah</textarea>
+          <div style="font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;align-items:center">
+            <span>Pisahkan item dengan koma atau baris baru.</span>
+            <b id="sp-count" class="tabular-num">8 item</b>
+          </div>
+
           <label style="font-size:12.5px;font-weight:600;display:flex;gap:8px;align-items:center">
-            <input type="checkbox" id="sp-remove"> Keluarkan nama yang terpilih dari roda
+            <input type="checkbox" id="sp-remove"> Keluarkan item yang terpilih dari roda
           </label>
+
           <div style="border-top:1px solid var(--line);padding-top:14px">
-            <h4 style="margin:0 0 8px;font-size:13px">Bagi Kelompok Otomatis</h4>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px">
+              <h4 style="margin:0;font-size:13px">Bagi Kelompok Otomatis</h4>
+              <button type="button" class="btn-soft-sm hidden" id="btn-copy-groups" onclick="window.app.copyGroupsToClipboard()">
+                <i class="fas fa-copy" aria-hidden="true"></i> Salin Daftar
+              </button>
+            </div>
             <div style="display:flex;gap:8px">
               <select id="group-divide-count" aria-label="Jumlah kelompok" class="fld">
                 <option value="2">Bagi 2 Kelompok</option>
@@ -520,63 +651,138 @@
             <div id="group-results" style="margin-top:12px;display:grid;gap:9px"></div>
           </div>
         </div>
-        <div class="card" style="display:flex;flex-direction:column;align-items:center">
+
+        <div class="card spinner-stage-card" id="spinner-stage-card">
+          <div class="spinner-stage-top">
+            <span class="spinner-stage-badge" id="spinner-mode-badge">Mode: Nama Siswa</span>
+            <button type="button" class="btn-soft-sm" id="btn-sp-fullscreen" onclick="window.app.toggleSpinnerFullscreen()">
+              <i class="fas fa-expand" aria-hidden="true"></i> Layar Penuh
+            </button>
+          </div>
           <div class="wheel-wrap">
             <div class="pointer" aria-hidden="true"></div>
             <canvas id="wheelCanvas" width="360" height="360"></canvas>
           </div>
           <button type="button" class="btn-spin" id="btn-spin" onclick="window.app.spinWheel()">PUTAR RODA!</button>
           <div class="winner" id="spinner-winner-result"></div>
+          <div id="spinner-challenge" class="spinner-challenge hidden"></div>
+          <div id="spinner-history" class="spinner-history hidden"></div>
         </div>
       </div>
     </div>
 
     <!-- ================= RUANG KELAS ================= -->
-    <div id="view-classroom" class="view stack6 hidden">
-      <section class="hero cr-hero" id="cr-hero">
-        <div class="cr-num-badge" id="cr-num" aria-hidden="true">٧</div>
-        <div class="hero-in">
-          <div>
-            <div class="welcome-ar-hero" style="font-size:1.35rem">مَرْحَبًا بِكُمْ فِي الصَّفِّ</div>
-            <h1 id="class-title-text">Ruang Kelas 7</h1>
-            <div class="cr-stats">
-              <span class="cr-stat"><i class="fas fa-layer-group" aria-hidden="true"></i><span id="cr-stat-bab">0 Bab</span></span>
-              <span class="cr-stat"><i class="fas fa-chalkboard-user" aria-hidden="true"></i><span id="cr-stat-mtg">0 Pertemuan</span></span>
-              <span class="cr-stat"><i class="fas fa-user-tie" aria-hidden="true"></i><span id="cr-stat-teacher"></span></span>
+    <div id="view-classroom" class="view cr-shell hidden">
+      <div class="cr-stage-backdrop" aria-hidden="true"></div>
+      <div class="cr-stage-inner stack6">
+        <section class="hero cr-hero" id="cr-hero">
+          <div class="cr-hero-bg" aria-hidden="true"></div>
+          <div class="cr-hero-scrim" aria-hidden="true"></div>
+          <!-- Ornamental Corner Filigree (Figuran Desain Arabesk) -->
+          <svg class="cr-corner cr-corner-tl" viewBox="0 0 120 120" aria-hidden="true">
+            <path d="M8 112 V34 Q8 8 34 8 H112 M18 96 V40 Q18 18 40 18 H96 M28 52 Q28 28 52 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <polygon points="24,24 31,20 35,27 28,31" fill="currentColor" opacity="0.75"/>
+          </svg>
+          <svg class="cr-corner cr-corner-br" viewBox="0 0 120 120" aria-hidden="true">
+            <path d="M8 112 V34 Q8 8 34 8 H112 M18 96 V40 Q18 18 40 18 H96 M28 52 Q28 28 52 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <polygon points="24,24 31,20 35,27 28,31" fill="currentColor" opacity="0.75"/>
+          </svg>
+
+          <div class="cr-num-badge" id="cr-num" aria-hidden="true">٧</div>
+
+          <div class="hero-in cr-hero-grid">
+            <div class="cr-hero-main">
+              <div class="welcome-ar-hero" style="font-size:1.35rem">مَرْحَبًا بِكُمْ فِي الصَّفِّ</div>
+              <h1 id="class-title-text">Ruang Kelas 7</h1>
+              <div class="cr-stats">
+                <span class="cr-stat"><i class="fas fa-layer-group" aria-hidden="true"></i><span id="cr-stat-bab">0 Bab</span></span>
+                <span class="cr-stat"><i class="fas fa-chalkboard-user" aria-hidden="true"></i><span id="cr-stat-mtg">0 Pertemuan</span></span>
+                <span class="cr-stat"><i class="fas fa-user-tie" aria-hidden="true"></i><span id="cr-stat-teacher"></span></span>
+              </div>
+
+              <div class="cr-progress-card">
+                <div class="cr-progress-head">
+                  <span>Progres Belajar Kelas Ini</span>
+                  <strong id="cr-progress-label" class="tabular-num">0 / 0 Pertemuan (0%)</strong>
+                </div>
+                <div class="cr-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="cr-progress-bar-wrap">
+                  <div class="cr-progress-fill" id="cr-progress-fill" style="width:0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="cr-hero-actions">
+              <button type="button" class="cr-btn-game" onclick="window.app.launchClassroomGame()">
+                <i class="fas fa-gamepad" aria-hidden="true"></i> Tantangan Desa Hikmah Kelas Ini
+              </button>
+              <button type="button" class="btn-glass" onclick="window.app.switchView('dashboard')" style="padding:11px 16px;font-size:13px">
+                <i class="fas fa-right-from-bracket" aria-hidden="true"></i> Keluar Kelas
+              </button>
             </div>
           </div>
-          <button type="button" class="btn-glass" onclick="window.app.switchView('dashboard')" style="padding:12px 18px;font-size:13px">
-            <i class="fas fa-right-from-bracket" aria-hidden="true"></i> Keluar Kelas
-          </button>
-        </div>
-      </section>
+        </section>
 
-      <div class="announce">
-        <div class="ai"><i class="fas fa-bullhorn" aria-hidden="true"></i></div>
-        <div>
-          <h4>Papan Pengumuman Kelas</h4>
-          <p id="class-announcement-text"></p>
-        </div>
-      </div>
-
-      <section>
-        <h2 class="sec-t"><i class="fas fa-route" style="color:var(--cp)" aria-hidden="true"></i> Jalur Belajar per Bab</h2>
-        <div class="babtabs" id="bab-tabs"></div>
-        <div id="bab-panel" class="stack6"></div>
-      </section>
-
-      <div class="card">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">
+        <div class="announce cr-announce-card">
+          <div class="ai"><i class="fas fa-bullhorn" aria-hidden="true"></i></div>
           <div>
-            <h3 style="margin:0;font-size:16px"><i class="fas fa-chart-bar" style="color:var(--cp)" aria-hidden="true"></i> Cek Transparansi Nilai</h3>
-            <p style="margin:3px 0 0;font-size:12px;color:var(--muted)">Masukkan NISN milikmu untuk melihat rekap nilai</p>
-          </div>
-          <div style="display:flex;gap:8px;flex:1;min-width:230px;max-width:380px">
-            <input id="student-nisn-check" aria-label="Ketik NISN siswa" class="fld" placeholder="Ketik NISN…" inputmode="numeric" onkeydown="if(event.key==='Enter')window.app.checkStudentScore()">
-            <button type="button" class="btn" style="background:var(--cp);flex-shrink:0" onclick="window.app.checkStudentScore()">Cek Nilai</button>
+            <h4>Papan Pengumuman Kelas</h4>
+            <p id="class-announcement-text"></p>
           </div>
         </div>
-        <div id="student-score-result" class="hidden" style="margin-top:16px;border-top:1px solid var(--line);padding-top:16px"></div>
+
+        <nav class="cr-subtabs" role="tablist" aria-label="Menu Ruang Kelas">
+          <button type="button" role="tab" aria-selected="true" class="cr-subtab on" data-crtab="materi" onclick="window.app.setClassroomTab('materi')">
+            <i class="fas fa-route" aria-hidden="true"></i> Materi &amp; Pertemuan
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="cr-subtab" data-crtab="mufrodat" onclick="window.app.setClassroomTab('mufrodat')">
+            <i class="fas fa-comments" aria-hidden="true"></i> Mufrodat &amp; Hiwar
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="cr-subtab" data-crtab="kuis" onclick="window.app.setClassroomTab('kuis')">
+            <i class="fas fa-bolt" aria-hidden="true"></i> Kuis Latihan Kelas
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="cr-subtab" data-crtab="nilai" onclick="window.app.setClassroomTab('nilai')">
+            <i class="fas fa-chart-line" aria-hidden="true"></i> Cek Nilai &amp; Progres
+          </button>
+        </nav>
+
+        <!-- Pane 1: Materi & Pertemuan -->
+        <section id="cr-pane-materi" class="cr-pane stack6">
+          <div class="cr-pane-header">
+            <h2 class="sec-t"><i class="fas fa-route" style="color:var(--cp)" aria-hidden="true"></i> Jalur Belajar per Bab</h2>
+            <span class="cr-pane-meta" id="cr-bab-meta-note">Pilih bab untuk membuka materi, kaidah, dan pertemuan</span>
+          </div>
+          <div class="babtabs" id="bab-tabs"></div>
+          <div id="bab-panel" class="stack6"></div>
+        </section>
+
+        <!-- Pane 2: Mufrodat & Hiwar -->
+        <section id="cr-pane-mufrodat" class="cr-pane stack6 hidden">
+          <div id="cr-mufrodat-panel" class="stack6"></div>
+        </section>
+
+        <!-- Pane 3: Kuis Latihan Kelas -->
+        <section id="cr-pane-kuis" class="cr-pane stack6 hidden">
+          <div id="cr-kuis-panel" class="stack6"></div>
+        </section>
+
+        <!-- Pane 4: Cek Nilai & Progres -->
+        <section id="cr-pane-nilai" class="cr-pane stack6 hidden">
+          <div class="card cr-eval-card">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">
+              <div>
+                <h3 style="margin:0;font-size:17px;font-weight:800"><i class="fas fa-chart-bar" style="color:var(--cp)" aria-hidden="true"></i> Cek Transparansi Nilai &amp; Status KKM</h3>
+                <p style="margin:4px 0 0;font-size:12.5px;color:var(--muted)">Masukkan NISN milikmu untuk melihat rekap nilai, skor tertinggi, dan status ketuntasan (KKM 75)</p>
+              </div>
+              <div style="display:flex;gap:8px;flex:1;min-width:230px;max-width:390px">
+                <input id="student-nisn-check" aria-label="Ketik NISN siswa" class="fld" placeholder="Ketik NISN…" inputmode="numeric" onkeydown="if(event.key==='Enter')window.app.checkStudentScore()">
+                <button type="button" class="btn" style="background:var(--cp);flex-shrink:0" onclick="window.app.checkStudentScore()">Cek Nilai</button>
+              </div>
+            </div>
+            <div id="student-score-result" class="hidden" style="margin-top:16px;border-top:1px solid var(--line);padding-top:16px"></div>
+          </div>
+
+          <div class="card cr-progress-summary-card" id="cr-progress-summary-card"></div>
+        </section>
       </div>
     </div>
 
@@ -762,7 +968,7 @@
           <div class="gm-modal-actions">
             <button type="button" id="gm-btn-resume" class="gm-btn-primary">Lanjutkan Pertarungan</button>
             <button type="button" id="gm-btn-restart-pause" class="gm-btn-secondary">Ulangi dari Awal</button>
-            <button type="button" id="gm-btn-quit-pause" class="gm-btn-ghost">Keluar ke Beranda</button>
+            <button type="button" id="gm-btn-quit-pause" class="gm-btn-ghost">Kembali ke Desa</button>
           </div>
         </div>
       </div>
@@ -787,8 +993,8 @@
   <!-- ================= DAPUR ADMIN ================= -->
   <div id="view-admin">
     <aside class="adm-side">
-      <div class="adm-brand"><div class="lg">🍳</div><div><b>Dapur Admin</b><span>Manajemen Pembelajaran</span></div></div>
-      <nav class="adm-nav" id="adm-nav"></nav>
+      <div class="adm-brand"><div class="lg">🍳</div><div><b>Dapur Admin</b><span>Pusat Kendali Guru &amp; Kurikulum</span></div></div>
+      <nav class="adm-nav" id="adm-nav" aria-label="Menu Dapur Admin"></nav>
       <div class="adm-foot">
         <button type="button" class="btn-reset" onclick="window.app.resetConfig()">Setelan Awal (Reset)</button>
         <button type="button" class="btn-out" onclick="window.app.adminLogout()">Keluar Admin</button>

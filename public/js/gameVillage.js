@@ -29,6 +29,7 @@ import {
   speak,
   toast
 } from './state.js';
+import { drawGardenSceneCanvas, drawShopInteriorCanvas } from './villageInteriors.js';
 
 let activeActivity = null; // null | 'garden' | 'fishing' | 'duel2p' | 'shop'
 let onCloseHubRefresh = null;
@@ -37,6 +38,7 @@ let returnToVillageFn = null;
 // Farm state
 let selectedCropId = 'kurma';
 let farmTimerId = 0;
+let gardenRafId = 0;
 
 // Shared question challenge modal state (for garden & fishing)
 let activeQuizTask = null; // { mode: 'plant'|'water'|'fish', plotIdx, cropId, question, locked }
@@ -47,8 +49,10 @@ let fishBiteTimeout = 0;
 let fishLastCatch = null;
 let fishRafId = 0;
 
-// Shop preview animation
+// Shop preview & bargain discount state
 let shopRafId = 0;
+let shopHasDiscount = false;
+let shopBargainQuiz = null;
 
 // 2-Player Fast Duel state
 const duel2p = {
@@ -78,8 +82,11 @@ export function closeVillageOverlay({ skipReturnToVillage = false } = {}) {
   returnToVillageFn = null;
   activeActivity = null;
   activeQuizTask = null;
+  shopBargainQuiz = null;
   clearInterval(farmTimerId);
   farmTimerId = 0;
+  cancelAnimationFrame(gardenRafId);
+  gardenRafId = 0;
   clearTimeout(fishBiteTimeout);
   fishBiteTimeout = 0;
   cancelAnimationFrame(fishRafId);
@@ -170,6 +177,29 @@ function renderQuizPromptCard() {
 }
 
 /* ==================== 1. KEBUN OASIS (FARMING) ==================== */
+function startGardenLoop() {
+  cancelAnimationFrame(gardenRafId);
+  let lastDraw = 0;
+  const tick = ts => {
+    if (activeActivity !== 'garden') return;
+    if (!lastDraw || ts - lastDraw >= 40) {
+      lastDraw = ts;
+      drawGardenSceneCanvas($('gmv-garden-canvas'), {
+        plots: gameProfile.farmPlots || [],
+        hero: getHeroById(gameProfile.heroId),
+        costume: getCostumeById(gameProfile.equippedCostume),
+        petId: gameProfile.equippedPet,
+        CROP_CATALOG,
+        advanceFarmPlot,
+        t: performance.now() / 1000,
+        drawHero: drawHeroWithCostumeAndPet
+      });
+    }
+    gardenRafId = requestAnimationFrame(tick);
+  };
+  gardenRafId = requestAnimationFrame(tick);
+}
+
 function renderGardenView() {
   const root = $('gm-village-overlay');
   if (!root) return;
@@ -180,6 +210,10 @@ function renderGardenView() {
   root.innerHTML = `
     <div class="gmv-shell gmv-garden-theme">
       ${renderTopVillageHeader('Kebun Oasis', 'Tanam bibit, siram dengan menjawab soal Bahasa Arab, lalu panen koin!')}
+
+      <div class="gmv-interior-stage">
+        <canvas id="gmv-garden-canvas" class="gmv-interior-canvas" width="980" height="190" aria-label="Pemandangan Kebun Oasis"></canvas>
+      </div>
 
       <div class="gmv-seed-bar">
         <span class="gmv-seed-lbl">Pilih Bibit:</span>
@@ -251,6 +285,7 @@ function renderGardenView() {
     });
   });
   bindQuizModalHandlers();
+  startGardenLoop();
 }
 
 function handlePlotClick(plotIdx, act) {
@@ -959,32 +994,19 @@ function drawMiniHeroAndPet(c, x, y, costume, petId, t) {
 
 function startShopPreviewLoop() {
   cancelAnimationFrame(shopRafId);
-  const tick = () => {
+  let lastDraw = 0;
+  const tick = ts => {
     if (activeActivity !== 'shop') return;
-    const cvs = $('gmv-shop-preview');
-    if (cvs) {
-      const c = cvs.getContext('2d');
-      const t = performance.now() / 1000;
-      c.clearRect(0, 0, cvs.width, cvs.height);
-      const grad = c.createLinearGradient(0, 0, 0, cvs.height);
-      grad.addColorStop(0, '#0f294a');
-      grad.addColorStop(1, '#1e3a8a');
-      c.fillStyle = grad;
-      c.fillRect(0, 0, cvs.width, cvs.height);
-      c.fillStyle = '#172554';
-      c.fillRect(0, 148, cvs.width, 40);
-      c.fillStyle = '#fbbf24';
-      c.fillRect(0, 146, cvs.width, 3);
-
-      drawHeroWithCostumeAndPet(
-        c,
-        142,
-        148,
-        getHeroById(gameProfile.heroId),
-        getCostumeById(gameProfile.equippedCostume),
-        gameProfile.equippedPet,
-        t
-      );
+    if (!lastDraw || ts - lastDraw >= 40) {
+      lastDraw = ts;
+      drawShopInteriorCanvas($('gmv-shop-preview'), {
+        hero: getHeroById(gameProfile.heroId),
+        costume: getCostumeById(gameProfile.equippedCostume),
+        petId: gameProfile.equippedPet,
+        hasDiscount: shopHasDiscount,
+        t: performance.now() / 1000,
+        drawHero: drawHeroWithCostumeAndPet
+      });
     }
     shopRafId = requestAnimationFrame(tick);
   };
@@ -998,56 +1020,88 @@ function renderShopView() {
   const ownedPets = gameProfile.ownedPets || [];
   const curCostume = getCostumeById(gameProfile.equippedCostume);
   const curPet = getPetById(gameProfile.equippedPet);
+  const priceOf = baseCost => (shopHasDiscount && baseCost > 0 ? Math.max(1, Math.round(baseCost * 0.8)) : baseCost);
 
   root.innerHTML = `
     <div class="gmv-shell gmv-shop-theme">
-      ${renderTopVillageHeader('Bazar Kostum & Sahabat Hewan', 'Gunakan Koin hasil bermain & belajar untuk membeli busana dan sahabat hewan!')}
+      ${renderTopVillageHeader('Toko & Bazar Kostum', 'Masuki ruang toko, lihat etalase kostum & sahabat hewan, atau tawar diskon dengan soal Arab!')}
 
-      <div class="gmv-shop-layout">
-        <div class="gmv-shop-preview-card">
-          <canvas id="gmv-shop-preview" width="260" height="184"></canvas>
-          <div class="gmv-shop-equip-info">
-            <div><strong>Kostum:</strong> ${esc(curCostume.name)}</div>
-            <div><strong>Sahabat:</strong> ${esc(curPet.name)}</div>
-            <small>${esc(curPet.desc)}</small>
+      <div class="gmv-interior-stage">
+        <canvas id="gmv-shop-preview" class="gmv-interior-canvas" width="660" height="216" aria-label="Ruang Toko dan Etalase Bazar"></canvas>
+      </div>
+
+      <div class="gmv-shop-bargain-bar">
+        <div class="gmv-shop-equip-row">
+          <span><strong>Kostum Aktif:</strong> ${esc(curCostume.name)}</span>
+          <span>·</span>
+          <span><strong>Sahabat:</strong> ${esc(curPet.name)} <small>(${esc(curPet.desc)})</small></span>
+        </div>
+        ${
+          shopHasDiscount
+            ? '<span class="gmv-claimed-tag">🏷️ Diskon Tawar -20% Aktif untuk Pembelian Berikutnya!</span>'
+            : '<button type="button" class="gmv-btn-speak" id="gmv-shop-bargain-btn">🏷️ Tawar Harga (-20% Jawab Soal Arab)</button>'
+        }
+      </div>
+
+      ${
+        shopBargainQuiz
+          ? `<div class="gmv-quiz-card" style="width:100%;margin:0 auto">
+              <div class="gmv-quiz-kicker">TAWAR HARGA BAZAR · ${esc(shopBargainQuiz.meta)}</div>
+              ${shopBargainQuiz.arab ? `<div class="ar gmv-quiz-arab">${esc(ar(shopBargainQuiz.arab))}</div>` : ''}
+              <p class="gmv-quiz-question">${esc(shopBargainQuiz.promptText)}</p>
+              <div class="gmv-quiz-opts">
+                ${shopBargainQuiz.options
+                  .map(
+                    (o, i) => `<button type="button" class="gmv-quiz-opt" data-sbopt="${i}">
+                      <span class="gmv-opt-key">${i + 1}</span><span>${esc(o.text)}</span>
+                    </button>`
+                  )
+                  .join('')}
+              </div>
+              <div class="gmv-quiz-foot">
+                <button type="button" class="gmv-btn-speak" id="gmv-sb-speak">🔊 Dengar</button>
+                <button type="button" class="gmv-btn-cancel" id="gmv-sb-cancel">Batal</button>
+              </div>
+            </div>`
+          : ''
+      }
+
+      <div class="gmv-shop-catalog">
+        <div class="gmv-shop-sec">
+          <h4>🛡️ Etalase Kostum Kesatria</h4>
+          <div class="gmv-shop-grid">
+            ${COSTUME_CATALOG.map(c => {
+              const owned = ownedCostumes.includes(c.id);
+              const equipped = gameProfile.equippedCostume === c.id;
+              const finalCost = priceOf(c.cost);
+              return `<div class="gmv-shop-card ${equipped ? 'is-equipped' : ''}">
+                <div class="gmv-swatch-row"><span class="gmv-swatch" style="background:${esc(c.armor)}"></span><span class="gmv-swatch" style="background:${esc(c.cloak)}"></span></div>
+                <strong>${esc(c.name)}</strong>
+                <small>${esc(c.desc)}</small>
+                <button type="button" class="gmv-shop-btn ${equipped ? 'is-eq' : owned ? 'is-own' : ''}" data-buy-type="costume" data-buy-id="${esc(c.id)}">
+                  ${equipped ? 'Sedang Dipakai' : owned ? 'Pakai Kostum' : shopHasDiscount && finalCost < c.cost ? `Beli ${finalCost} Koin (Hemat!)` : `Beli ${finalCost} Koin`}
+                </button>
+              </div>`;
+            }).join('')}
           </div>
         </div>
 
-        <div class="gmv-shop-catalog">
-          <div class="gmv-shop-sec">
-            <h4>🛡️ Kostum Kesatria</h4>
-            <div class="gmv-shop-grid">
-              ${COSTUME_CATALOG.map(c => {
-                const owned = ownedCostumes.includes(c.id);
-                const equipped = gameProfile.equippedCostume === c.id;
-                return `<div class="gmv-shop-card ${equipped ? 'is-equipped' : ''}">
-                  <div class="gmv-swatch-row"><span class="gmv-swatch" style="background:${esc(c.armor)}"></span><span class="gmv-swatch" style="background:${esc(c.cloak)}"></span></div>
-                  <strong>${esc(c.name)}</strong>
-                  <small>${esc(c.desc)}</small>
-                  <button type="button" class="gmv-shop-btn ${equipped ? 'is-eq' : owned ? 'is-own' : ''}" data-buy-type="costume" data-buy-id="${esc(c.id)}">
-                    ${equipped ? 'Sedang Dipakai' : owned ? 'Pakai Kostum' : `Beli ${c.cost} Koin`}
-                  </button>
-                </div>`;
-              }).join('')}
-            </div>
-          </div>
-
-          <div class="gmv-shop-sec">
-            <h4>🐾 Sahabat Hewan (Pet)</h4>
-            <div class="gmv-shop-grid">
-              ${PET_CATALOG.map(p => {
-                const owned = p.id === 'none' || ownedPets.includes(p.id);
-                const equipped = gameProfile.equippedPet === p.id;
-                return `<div class="gmv-shop-card ${equipped ? 'is-equipped' : ''}">
-                  <div class="gmv-pet-perk">${esc(p.perk)}</div>
-                  <strong>${esc(p.name)}</strong>
-                  <small>${esc(p.desc)}</small>
-                  <button type="button" class="gmv-shop-btn ${equipped ? 'is-eq' : owned ? 'is-own' : ''}" data-buy-type="pet" data-buy-id="${esc(p.id)}">
-                    ${equipped ? 'Menemanimu' : owned ? 'Ajak Pet' : `Adopsi ${p.cost} Koin`}
-                  </button>
-                </div>`;
-              }).join('')}
-            </div>
+        <div class="gmv-shop-sec">
+          <h4>🐾 Etalase Sahabat Hewan (Pet)</h4>
+          <div class="gmv-shop-grid">
+            ${PET_CATALOG.map(p => {
+              const owned = p.id === 'none' || ownedPets.includes(p.id);
+              const equipped = gameProfile.equippedPet === p.id;
+              const finalCost = priceOf(p.cost);
+              return `<div class="gmv-shop-card ${equipped ? 'is-equipped' : ''}">
+                <div class="gmv-pet-perk">${esc(p.perk)}</div>
+                <strong>${esc(p.name)}</strong>
+                <small>${esc(p.desc)}</small>
+                <button type="button" class="gmv-shop-btn ${equipped ? 'is-eq' : owned ? 'is-own' : ''}" data-buy-type="pet" data-buy-id="${esc(p.id)}">
+                  ${equipped ? 'Menemanimu' : owned ? 'Ajak Pet' : shopHasDiscount && finalCost < p.cost ? `Adopsi ${finalCost} Koin (Hemat!)` : `Adopsi ${finalCost} Koin`}
+                </button>
+              </div>`;
+            }).join('')}
           </div>
         </div>
       </div>
@@ -1055,6 +1109,36 @@ function renderShopView() {
   `;
 
   $('gmv-btn-back-hub')?.addEventListener('click', closeVillageOverlay);
+  $('gmv-shop-bargain-btn')?.addEventListener('click', () => {
+    shopBargainQuiz = nextActivityQuestion();
+    renderShopView();
+  });
+  $('gmv-sb-speak')?.addEventListener('click', () => {
+    if (shopBargainQuiz?.speakText) speak(shopBargainQuiz.speakText);
+  });
+  $('gmv-sb-cancel')?.addEventListener('click', () => {
+    shopBargainQuiz = null;
+    renderShopView();
+  });
+  root.querySelectorAll('[data-sbopt]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!shopBargainQuiz) return;
+      const opt = shopBargainQuiz.options[Number(btn.dataset.sbopt)];
+      if (!opt?.isCorrect) {
+        btn.classList.add('is-wrong');
+        if (prefs.sound) beep(200, 0.12, 0.06);
+        toast('Belum berhasil menawar, coba pilihan lain!', 'err');
+        return;
+      }
+      shopBargainQuiz = null;
+      shopHasDiscount = true;
+      awardCozyProgress(2, 8, 1);
+      if (prefs.sound) fanfare();
+      toast('Berhasil menawar! Semua item diskon -20% untuk pembelianmu berikutnya!', 'ok');
+      renderShopView();
+    });
+  });
+
   root.querySelectorAll('[data-buy-type]').forEach(btn => {
     btn.addEventListener('click', () => {
       const type = btn.dataset.buyType;
@@ -1064,11 +1148,14 @@ function renderShopView() {
           ? (gameProfile.ownedCostumes || ['classic']).includes(id)
           : id === 'none' || (gameProfile.ownedPets || []).includes(id);
 
-      const res = owned ? equipShopItem(gameProfile, type, id) : purchaseShopItem(gameProfile, type, id);
+      const res = owned
+        ? equipShopItem(gameProfile, type, id)
+        : purchaseShopItem(gameProfile, type, id, shopHasDiscount);
       if (!res.ok) {
         toast(res.error, 'err');
         return;
       }
+      if (!owned && shopHasDiscount) shopHasDiscount = false;
       setGameProfilePref(res.profile);
       if (prefs.sound) beep(owned ? 720 : 940, 0.1, 0.06);
       toast(owned ? 'Berhasil dipakai!' : `Berhasil membeli ${res.purchased?.name || 'item'}!`, 'ok');
@@ -1083,6 +1170,7 @@ export function openVillageActivity(activity, options = {}) {
   const overlay = $('gm-village-overlay');
   if (!overlay) return;
   clearInterval(farmTimerId);
+  cancelAnimationFrame(gardenRafId);
   clearTimeout(fishBiteTimeout);
   cancelAnimationFrame(fishRafId);
   cancelAnimationFrame(shopRafId);
@@ -1090,6 +1178,7 @@ export function openVillageActivity(activity, options = {}) {
   returnToVillageFn = typeof options.onReturnToVillage === 'function' ? options.onReturnToVillage : null;
   activeActivity = activity;
   activeQuizTask = null;
+  shopBargainQuiz = null;
   overlay.classList.remove('hidden');
 
   if (activity === 'garden') {
