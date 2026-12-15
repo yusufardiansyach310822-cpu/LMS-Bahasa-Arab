@@ -63,7 +63,12 @@ import {
   buildClassGradesCsv,
   filterQuizItems,
   applyBulkGrades,
-  validateBackupPayload
+  validateBackupPayload,
+  pickWordOfTheDay,
+  updateDailyStreak,
+  claimDailyMissionBonus,
+  buildCertificateData,
+  createCleanStarterConfig
 } from './logic.js';
 
 test('mergeConfig preserves defaults and nested banners array', () => {
@@ -445,5 +450,194 @@ test('admin overview, bulk grading, CSV export, quiz filter, and backup validati
   assert.equal(validBackup.studentCount, 1);
 });
 
+test('Stage 1 mascot daily word, streak progression, mission bonus claim, certificate data, and clean white-label starter work', () => {
+  const w1 = pickWordOfTheDay(DEFAULT_CONFIG.mufrodat, '2026-12-15');
+  const w2 = pickWordOfTheDay(DEFAULT_CONFIG.mufrodat, '2026-12-15');
+  assert.equal(w1.arab, w2.arab);
+  assert.ok(w1.text);
 
+  const sDay1 = updateDailyStreak({ count: 0, lastDate: '', claimedDate: '' }, '2026-12-14');
+  assert.equal(sDay1.count, 1);
+  const sDay2 = updateDailyStreak(sDay1, '2026-12-15');
+  assert.equal(sDay2.count, 2);
+  const sReset = updateDailyStreak(sDay2, '2026-12-18');
+  assert.equal(sReset.count, 1);
+
+  const claim1 = claimDailyMissionBonus(sDay2, { coins: 20, xp: 0 }, '2026-12-15');
+  assert.equal(claim1.ok, true);
+  assert.equal(claim1.rewardCoins, 15);
+  assert.equal(claim1.profile.coins, 35);
+  assert.equal(claim1.streak.claimedDate, '2026-12-15');
+
+  const claim2 = claimDailyMissionBonus(claim1.streak, claim1.profile, '2026-12-15');
+  assert.equal(claim2.ok, false);
+  assert.equal(claim2.alreadyClaimed, true);
+  assert.equal(claim2.profile.coins, 35);
+
+  const cert = buildCertificateData({
+    studentName: 'Aisyah Humaira',
+    nisn: '12345',
+    cls: '8',
+    babTitle: 'Kegiatan Sehari-hari',
+    schoolTitle: 'MTs Al-Hikmah',
+    teacherName: 'Ust. Ahmad',
+    avgScore: 92.5,
+    dateStr: '2026-12-15'
+  });
+  assert.equal(cert.studentName, 'Aisyah Humaira');
+  assert.equal(cert.schoolTitle, 'MTs Al-Hikmah');
+  assert.ok(cert.scoreText.includes('92.5'));
+
+  const starter = createCleanStarterConfig({
+    title: 'MTs Darussalam',
+    pengampu: 'Ust. Ridwan',
+    defaultTheme: 'emerald',
+    schoolLogo: 'https://example.com/logo.png',
+    vendorNote: 'Lisensi Resmi Sekolah'
+  });
+  assert.equal(starter.title, 'MTs Darussalam');
+  assert.equal(starter.defaultTheme, 'emerald');
+  assert.equal(starter.schoolLogo, 'https://example.com/logo.png');
+  assert.equal(starter.mufrodat.length, 0);
+  assert.equal(starter.quizBank.length, 0);
+  assert.equal(starter.videos.length, 0);
+  assert.equal(starter.bab['7'].length, 1);
+});
+
+test('Stage 2 & 3 badges, flashQuizDone tracking, white-label readiness, and starter package builder work accurately', async () => {
+  const {
+    computeEarnedBadges,
+    computeWhiteLabelReadiness,
+    buildWhiteLabelStarterPackage,
+    updateGameProfile,
+    DEFAULT_GAME_PROFILE
+  } = await import('./logic.js');
+
+  const afterQuiz = updateGameProfile(DEFAULT_GAME_PROFILE, {
+    earnedCoins: 10,
+    earnedXp: 15,
+    flashQuizCompleted: true
+  });
+  assert.equal(afterQuiz.flashQuizDone, 1);
+  assert.equal(afterQuiz.coins, 30);
+
+  const badgeCheck = computeEarnedBadges({
+    meetingsCount: 1,
+    masteredCount: 5,
+    flashQuizDone: 1,
+    streakCount: 3,
+    gamesPlayed: 1,
+    coins: 55
+  });
+  assert.equal(badgeCheck.totalCount, 6);
+  assert.equal(badgeCheck.unlockedCount, 6);
+
+  const partialBadges = computeEarnedBadges({
+    meetingsCount: 0,
+    masteredCount: 2,
+    flashQuizDone: 1,
+    streakCount: 1,
+    gamesPlayed: 0,
+    coins: 20
+  });
+  assert.equal(partialBadges.unlockedCount, 1);
+  assert.equal(partialBadges.unlocked[0].id, 'flash_master');
+
+  const wl = computeWhiteLabelReadiness({
+    title: 'SMP Islam Harapan',
+    pengampu: 'Ust. Farhan',
+    schoolLogo: 'https://example.com/logo.png',
+    schoolContact: '0812-3456-7890',
+    vendorNote: 'Lisensi Resmi 2026'
+  });
+  assert.equal(wl.readyCount, 5);
+  assert.equal(wl.isReady, true);
+
+  const pkg = buildWhiteLabelStarterPackage({
+    title: 'SMP Islam Harapan',
+    pengampu: 'Ust. Farhan',
+    schoolAddress: 'Jl. Ilmu No. 12',
+    schoolContact: '0812-3456-7890'
+  });
+  assert.equal(pkg.app, 'baitul-arabiyyah-whitelabel');
+  assert.deepEqual(pkg.students, {});
+  assert.equal(pkg.config.schoolAddress, 'Jl. Ilmu No. 12');
+  assert.equal(pkg.config.schoolContact, '0812-3456-7890');
+  assert.equal(pkg.config.mufrodat.length, 0);
+});
+
+test('3-tier Google Auth role resolution, permissions, and Gmail grant validation work accurately', async () => {
+  const {
+    OWNER_BOOTSTRAP_EMAIL,
+    emailToGrantId,
+    resolveUserAccessRole,
+    getRolePermissions,
+    validateAccessGrantInput,
+    prepareSiteConfigPayload
+  } = await import('./logic.js');
+
+  assert.equal(emailToGrantId('Guru.Baru@Gmail.COM '), 'guru_baru_gmail_com');
+
+  // Guest / unverified cannot enter
+  assert.equal(resolveUserAccessRole({ email: OWNER_BOOTSTRAP_EMAIL, emailVerified: false }), 'guest');
+  assert.equal(resolveUserAccessRole({ email: '', emailVerified: true }), 'guest');
+
+  // Tier 1: Bootstrap Owner
+  const ownerRole = resolveUserAccessRole({ email: 'YusufArdiansyach310822@gmail.com', emailVerified: true });
+  assert.equal(ownerRole, 'owner');
+  const ownerPerms = getRolePermissions(ownerRole);
+  assert.equal(ownerPerms.canOpenAdmin, true);
+  assert.equal(ownerPerms.canManageAccessGrants, true);
+  assert.equal(ownerPerms.canManageBackupsAndPackages, true);
+
+  // Tier 2: Active Licensed client
+  const licRole = resolveUserAccessRole({
+    email: 'kepsek@gmail.com',
+    emailVerified: true,
+    grantDoc: { status: 'active', role: 'licensed' }
+  });
+  assert.equal(licRole, 'licensed');
+  const licPerms = getRolePermissions(licRole);
+  assert.equal(licPerms.canOpenAdmin, true);
+  assert.equal(licPerms.canEditLmsContent, true);
+  assert.equal(licPerms.canManageStudents, true);
+  assert.equal(licPerms.canManageAccessGrants, false);
+  assert.equal(licPerms.canManageBackupsAndPackages, false);
+  assert.equal(licPerms.canResetConfig, false);
+
+  // Suspended licensed falls back to Free Explorer
+  assert.equal(
+    resolveUserAccessRole({
+      email: 'kepsek@gmail.com',
+      emailVerified: true,
+      grantDoc: { status: 'suspended', role: 'licensed' }
+    }),
+    'free'
+  );
+
+  // Tier 3: Free Explorer
+  const freePerms = getRolePermissions(resolveUserAccessRole({ email: 'tamu@gmail.com', emailVerified: true }));
+  assert.equal(freePerms.isFree, true);
+  assert.equal(freePerms.canOpenAdmin, false);
+  assert.equal(freePerms.canEditLmsContent, false);
+  assert.equal(freePerms.canManageStudents, false);
+
+  // Grant validation
+  assert.equal(validateAccessGrantInput({ email: 'bukan-email' }).ok, false);
+  assert.equal(validateAccessGrantInput({ email: OWNER_BOOTSTRAP_EMAIL }).ok, false);
+  const validGrant = validateAccessGrantInput({
+    email: 'Ustadz@Gmail.com',
+    displayName: 'Ustadz Farhan',
+    role: 'licensed',
+    status: 'active',
+    note: 'Sekolah Binaan'
+  });
+  assert.equal(validGrant.ok, true);
+  assert.equal(validGrant.grantId, 'ustadz_gmail_com');
+  assert.equal(validGrant.data?.email, 'ustadz@gmail.com');
+
+  const cfgPayload = prepareSiteConfigPayload({ title: 'A'.repeat(250) }, 'uid-123');
+  assert.equal(cfgPayload.title.length, 160);
+  assert.equal(cfgPayload.updatedBy, 'uid-123');
+});
 

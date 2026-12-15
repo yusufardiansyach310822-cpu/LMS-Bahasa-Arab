@@ -1,0 +1,201 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Identity & Validation Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+    function grantDocId(email) {
+      return email.lower().replace('[^a-z0-9]', '_');
+    }
+    function isBootstrapOwner() {
+      return isVerified() && request.auth.token.email.lower() == 'yusufardiansyach310822@gmail.com';
+    }
+    function hasGrantDoc() {
+      return isVerified()
+        && exists(/databases/$(database)/documents/access_grants/$(grantDocId(request.auth.token.email)));
+    }
+    function ownGrant() {
+      return get(/databases/$(database)/documents/access_grants/$(grantDocId(request.auth.token.email))).data;
+    }
+    function isOwner() {
+      return isBootstrapOwner()
+        || (hasGrantDoc() && ownGrant().status == 'active' && ownGrant().role == 'owner');
+    }
+    function isLicensed() {
+      return isOwner()
+        || (hasGrantDoc() && ownGrant().status == 'active' && (ownGrant().role == 'licensed' || ownGrant().role == 'owner'));
+    }
+
+    // Entity Validators (synchronized with firebase-blueprint.json)
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+          'title', 'pengampu', 'classDesc', 'announcements', 'classPass',
+          'spinner', 'videos', 'banners', 'mufrodat', 'bab', 'quizBank',
+          'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'tagline', 'pengampu', 'role', 'photo', 'schoolLogo',
+          'schoolAddress', 'schoolContact', 'defaultTheme', 'vendorNote',
+          'about', 'passHint', 'classDesc', 'announcements', 'classPass',
+          'spinner', 'videos', 'banners', 'mufrodat', 'bab', 'quizBank',
+          'updatedBy', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 240))
+        && data.pengampu is string && data.pengampu.size() >= 1 && data.pengampu.size() <= 120
+        && (!('role' in data) || (data.role is string && data.role.size() <= 160))
+        && (!('photo' in data) || (data.photo is string && data.photo.size() <= 1000))
+        && (!('schoolLogo' in data) || (data.schoolLogo is string && data.schoolLogo.size() <= 200000))
+        && (!('schoolAddress' in data) || (data.schoolAddress is string && data.schoolAddress.size() <= 240))
+        && (!('schoolContact' in data) || (data.schoolContact is string && data.schoolContact.size() <= 200))
+        && (!('defaultTheme' in data) || (data.defaultTheme is string && data.defaultTheme in ['sky', 'emerald', 'gold']))
+        && (!('vendorNote' in data) || (data.vendorNote is string && data.vendorNote.size() <= 240))
+        && (!('about' in data) || (data.about is string && data.about.size() <= 1000))
+        && (!('passHint' in data) || (data.passHint is string && data.passHint.size() <= 200))
+        && data.classDesc is map
+        && data.announcements is map
+        && data.classPass is map
+        && data.spinner is map
+        && data.videos is list && data.videos.size() <= 200 && (data.videos.size() == 0 || data.videos[0] is map)
+        && data.banners is list && data.banners.size() <= 40 && (data.banners.size() == 0 || data.banners[0] is map)
+        && data.mufrodat is list && data.mufrodat.size() <= 1500 && (data.mufrodat.size() == 0 || data.mufrodat[0] is map)
+        && data.bab is map
+        && data.quizBank is list && data.quizBank.size() <= 1500 && (data.quizBank.size() == 0 || data.quizBank[0] is map)
+        && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidStudent(data, nisn) {
+      return data.keys().hasAll(['nisn', 'name', 'cls', 'nilai', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['nisn', 'name', 'cls', 'nilai', 'updatedBy', 'updatedAt'])
+        && data.nisn is string && isValidId(data.nisn) && data.nisn.size() <= 32 && data.nisn == nisn
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.cls is string && data.cls in ['7', '8', '9']
+        && data.nilai is list && data.nilai.size() <= 200
+        && (data.nilai.size() == 0 || data.nilai[0] is map)
+        && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidAccessGrant(data, grantId) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'status', 'note', 'addedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'role', 'status', 'note', 'addedBy', 'createdAt', 'updatedAt'])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$')
+        && grantId == grantDocId(data.email)
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.role is string && data.role in ['licensed', 'owner']
+        && data.status is string && data.status in ['active', 'suspended']
+        && data.note is string && data.note.size() <= 200
+        && data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string && isValidId(data.uid) && data.uid == uid
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.photoURL is string && data.photoURL.size() <= 600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    // 1. Site Configuration (/site/config)
+    match /site/{docId} {
+      allow get: if isVerified() && isValidId(docId) && docId == 'config';
+      allow list: if false;
+      allow create: if isVerified() && isValidId(docId) && docId == 'config'
+        && isValidSiteConfig(incoming())
+        && isLicensed();
+      allow update: if isVerified() && isValidId(docId) && docId == 'config'
+        && isValidSiteConfig(incoming())
+        && isLicensed()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'tagline', 'pengampu', 'role', 'photo', 'schoolLogo',
+          'schoolAddress', 'schoolContact', 'defaultTheme', 'vendorNote',
+          'about', 'passHint', 'classDesc', 'announcements', 'classPass',
+          'spinner', 'videos', 'banners', 'mufrodat', 'bab', 'quizBank',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(docId) && docId == 'config' && isOwner();
+    }
+
+    // 2. Student Records & Grades (/siswa/{nisn}) — PII restricted to Owner & Licensed
+    match /siswa/{nisn} {
+      allow get: if isVerified() && isValidId(nisn) && isLicensed();
+      allow list: if isVerified() && isLicensed();
+      allow create: if isVerified() && isValidId(nisn)
+        && isValidStudent(incoming(), nisn)
+        && isLicensed();
+      allow update: if isVerified() && isValidId(nisn)
+        && isValidStudent(incoming(), nisn)
+        && isLicensed()
+        && incoming().nisn == existing().nisn
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'cls', 'nilai', 'updatedBy', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(nisn) && isLicensed();
+    }
+
+    // 3. Gmail Access Allowlist (/access_grants/{grantId}) — Managed exclusively by Owner
+    match /access_grants/{grantId} {
+      allow get: if isVerified() && isValidId(grantId)
+        && (grantId == grantDocId(request.auth.token.email) || isOwner());
+      allow list: if isVerified() && isOwner();
+      allow create: if isVerified() && isValidId(grantId)
+        && isValidAccessGrant(incoming(), grantId)
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isOwner();
+      allow update: if isVerified() && isValidId(grantId)
+        && isValidAccessGrant(incoming(), grantId)
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().addedBy == existing().addedBy
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'status', 'note', 'updatedAt'])
+        && isOwner();
+      allow delete: if isVerified() && isValidId(grantId) && isOwner();
+    }
+
+    // 4. User Profiles (/user_profiles/{uid}) — Isolated per user, Owner can view list
+    match /user_profiles/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (request.auth.uid == uid || isOwner());
+      allow list: if isVerified() && isOwner();
+      allow create: if isVerified() && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserProfile(incoming(), uid)
+        && incoming().email.lower() == request.auth.token.email.lower()
+        && incoming().createdAt == request.time;
+      allow update: if isVerified() && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(uid) && isOwner();
+    }
+
+    // 5. Connection Sentinel (/test/connection)
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+  }
+}

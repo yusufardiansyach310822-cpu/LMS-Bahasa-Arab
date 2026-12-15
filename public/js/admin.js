@@ -1,14 +1,19 @@
 import {
   DEFAULT_CONFIG,
+  OWNER_BOOTSTRAP_EMAIL,
   applyBulkGrades,
   buildClassGradesCsv,
+  buildWhiteLabelStarterPackage,
   clone,
   computeAdminOverviewStats,
   computeClassEval,
+  computeWhiteLabelReadiness,
+  createCleanStarterConfig,
   esc,
   evaluateStudentPerformance,
   filterQuizItems,
   formatHiwarLines,
+  normalizeGmail,
   num,
   parseHiwarLines,
   reorderArrayItem,
@@ -29,12 +34,13 @@ import {
   config,
   confirmDialog,
   fb,
-  getLocalAdminCreds,
   openModal,
   persist,
-  resetLocalAdminCreds,
-  saveLocalAdminCreds,
+  prefs,
+  sessionState,
   setConfig,
+  signOutGoogle,
+  syncDefaultThemeFromConfig,
   toast,
   today
 } from './state.js';
@@ -52,100 +58,126 @@ export function setAdminCallbacks({ refreshPublic, switchView, openClassroom, ed
   editBannerInStudioFn = editBannerInStudio;
 }
 
+export function openAccessLockedModal(customMsg = '') {
+  const emailEl = $('access-locked-email');
+  if (emailEl) emailEl.textContent = sessionState.user?.email || '-';
+  const msgEl = $('access-locked-msg');
+  if (msgEl && customMsg) msgEl.textContent = customMsg;
+  openModal('modal-access-locked');
+}
+
 export function tryOpenAdmin() {
-  if (authState.isAdmin || (USE_FB && fb && fb.auth.currentUser)) {
+  if (sessionState.perms?.canOpenAdmin) {
     authState.isAdmin = true;
     openAdmin();
     return;
   }
-  const creds = getLocalAdminCreds();
-  $('input-admin-user').type = USE_FB ? 'email' : 'text';
-  $('input-admin-user').placeholder = USE_FB ? 'Email admin' : 'Username admin';
-  $('input-admin-pass').value = '';
-  $('login-note').textContent = USE_FB
-    ? 'Login memakai akun admin dari Firebase Authentication.'
-    : creds.isDefault
-    ? 'Mode lokal: username admin, password admin (dapat diubah di menu Cadangan & Keamanan).'
-    : 'Mode lokal: masukkan username & password admin yang sudah Anda atur.';
-  openModal('modal-login-admin');
+  openAccessLockedModal();
 }
 
 export async function verifyAdminLogin() {
-  const u = $('input-admin-user').value.trim();
-  const p = $('input-admin-pass').value;
-  if (USE_FB) {
-    try {
-      await fb.signIn(fb.auth, u, p);
-      authState.isAdmin = true;
-      closeModal('modal-login-admin');
-      openAdmin();
-    } catch (e) {
-      console.error(e);
-      toast('Email atau password salah', 'err');
-    }
-  } else {
-    const creds = getLocalAdminCreds();
-    if (u === creds.user && p === creds.pass) {
-      authState.isAdmin = true;
-      closeModal('modal-login-admin');
-      openAdmin();
-    } else {
-      toast('Username atau password admin salah', 'err');
-    }
-  }
+  tryOpenAdmin();
+}
+
+export function toggleAdminDrawer(force) {
+  const root = $('view-admin');
+  if (!root) return;
+  const next = typeof force === 'boolean' ? force : !root.classList.contains('drawer-open');
+  root.classList.toggle('drawer-open', next);
 }
 
 export async function adminLogout() {
-  try {
-    if (USE_FB && fb) await fb.signOut(fb.auth);
-  } catch { /* ignore */ }
-  authState.isAdmin = false;
   closeAdmin();
-  toast('Kamu sudah keluar dari admin');
+  try {
+    await signOutGoogle();
+  } catch { /* ignore */ }
+  toast('Anda keluar dari akun Google');
 }
 
 export function closeAdmin() {
-  $('view-admin').classList.remove('open');
+  const root = $('view-admin');
+  if (root) {
+    root.classList.remove('open');
+    root.classList.remove('drawer-open');
+  }
   document.body.style.overflow = '';
   if (refreshPublicFn) refreshPublicFn();
 }
 
 const ADMIN_MENU_GROUPS = [
   {
-    label: 'Utama',
+    label: 'Dasbor & Laporan',
     items: [
-      ['ringkasan', '📊', 'Ringkasan Admin'],
-      ['evaluasi', '📈', 'Rekap KKM & CSV'],
-      ['cadangan', '💾', 'Cadangan & Keamanan']
+      ['ringkasan', '📊', 'Ringkasan'],
+      ['evaluasi', '📈', 'Rekap KKM & CSV']
     ]
   },
   {
-    label: 'Kurikulum & Bank',
+    label: 'Kurikulum & Santri',
     items: [
-      ['jurnal', '📋', 'Jurnal CP/TP'],
+      ['jurnal', '📋', 'Jurnal & Bab'],
       ['mufrodat', '📚', 'Bank Mufrodat'],
       ['soal', '📝', 'Bank Soal Materi'],
-      ['pengumuman', '📢', 'Papan Pengumuman']
-    ]
-  },
-  {
-    label: 'Santri & Penilaian',
-    items: [
       ['siswa', '👥', 'Data Siswa'],
-      ['nilai', '💯', 'Input Nilai'],
-      ['spinner', '🎰', 'Preset Roda Acak']
+      ['nilai', '💯', 'Input Nilai']
     ]
   },
   {
-    label: 'Media & Pengaturan',
+    label: 'Kelas, Media & Paket',
     items: [
+      ['kelas', '🏫', 'Pengaturan Kelas'],
       ['branding', '🎨', 'Branding & Profil'],
       ['banner', '🖼️', 'Poster & Banner'],
       ['bioskop', '🎬', 'Galeri Bioskop'],
-      ['sandi', '🔑', 'Kata Sandi Kelas']
+      ['akses', '🔑', 'Kelola Akses Gmail', 'owner'],
+      ['cadangan', '💾', 'Cadangan & Paket', 'owner']
     ]
   }
 ];
+
+function isAdminTabAllowed(tabKey) {
+  if (tabKey === 'akses') return Boolean(sessionState.perms?.canManageAccessGrants);
+  if (tabKey === 'cadangan') return Boolean(sessionState.perms?.canManageBackupsAndPackages);
+  return Boolean(sessionState.perms?.canOpenAdmin);
+}
+
+function getAdminMenuCount(key) {
+  if (key === 'mufrodat') return Array.isArray(config.mufrodat) ? config.mufrodat.length : 0;
+  if (key === 'soal') return Array.isArray(config.quizBank) ? config.quizBank.length : 0;
+  if (key === 'banner') return Array.isArray(config.banners) ? config.banners.length : 0;
+  if (key === 'bioskop') return Array.isArray(config.videos) ? config.videos.length : 0;
+  if (key === 'siswa') return Object.keys(authState.adminStudents || {}).length;
+  if (key === 'akses') return Array.isArray(authState.adminGrants) ? authState.adminGrants.length : 0;
+  return null;
+}
+
+export function renderAdminNav() {
+  const nav = $('adm-nav');
+  if (!nav) return;
+  nav.innerHTML = ADMIN_MENU_GROUPS.map(group => {
+    const visibleItems = group.items.filter(([, , , req]) => !req || sessionState.perms?.isOwner);
+    if (!visibleItems.length) return '';
+    return (
+      `<div class="adm-nav-group">${esc(group.label)}</div>` +
+      visibleItems
+        .map(([key, ico, label]) => {
+          const cnt = getAdminMenuCount(key);
+          const countHtml = cnt !== null ? `<span class="adm-nav-cnt tabular-num">${cnt}</span>` : '';
+          return `<button type="button" class="nav-btn ${adminState.tab === key ? 'on' : ''}" data-k="${key}" onclick="window.app.openAdminTab('${key}')"><span class="adm-nav-ico" aria-hidden="true">${ico}</span><span class="adm-nav-lbl">${label}</span>${countHtml}</button>`;
+        })
+        .join('')
+    );
+  }).join('');
+
+  const modeEl = $('adm-storage-mode');
+  if (modeEl) {
+    modeEl.textContent = `${sessionState.perms?.roleBadgeShort || 'Admin'} · Firebase`;
+  }
+  const resetBtn = $('adm-btn-reset');
+  if (resetBtn) {
+    resetBtn.style.display = sessionState.perms?.canResetConfig ? '' : 'none';
+  }
+}
 
 function downloadTextFile(filename, content, mimeType) {
   const blob = new Blob([content], { type: mimeType });
@@ -160,41 +192,41 @@ function downloadTextFile(filename, content, mimeType) {
 }
 
 export function openAdmin() {
+  if (!sessionState.perms?.canOpenAdmin) {
+    openAccessLockedModal();
+    return;
+  }
   document.body.style.overflow = 'hidden';
   $('view-admin').classList.add('open');
-  $('adm-nav').innerHTML = ADMIN_MENU_GROUPS.map(
-    group =>
-      `<div class="adm-nav-group">${esc(group.label)}</div>` +
-      group.items
-        .map(
-          m =>
-            `<button type="button" class="nav-btn" data-k="${m[0]}" onclick="window.app.openAdminTab('${m[0]}')"><span>${m[1]}</span>${m[2]}</button>`
-        )
-        .join('')
-  ).join('');
-  if (!PAGES[adminState.tab]) adminState.tab = 'ringkasan';
+  renderAdminNav();
+  if (!PAGES[adminState.tab] || !isAdminTabAllowed(adminState.tab)) adminState.tab = 'ringkasan';
   openAdminTab(adminState.tab);
 }
 
 export async function openAdminTab(k) {
-  const nextTab = PAGES[k] ? k : 'ringkasan';
+  const aliasMap = { pengumuman: 'kelas', sandi: 'kelas', spinner: 'kelas' };
+  const resolved = aliasMap[k] || k;
+  let nextTab = PAGES[resolved] ? resolved : 'ringkasan';
+  if (!isAdminTabAllowed(nextTab)) {
+    toast('Menu tersebut khusus Pemilik Penuh.', 'err');
+    nextTab = 'ringkasan';
+  }
   adminState.tab = nextTab;
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('on', b.dataset.k === nextTab));
+  toggleAdminDrawer(false);
+  renderAdminNav();
   const c = $('adm-content');
   c.innerHTML = '<p style="color:#94a3b8">Memuat…</p>';
   try {
-    const modeBanner = USE_FB
-      ? '<div class="adm-ok">Terhubung ke Firebase — data tersimpan online dan langsung tampil ke santri.</div>'
-      : '<div class="adm-warn"><b>Mode lokal aktif:</b> perubahan tersimpan di browser ini. Gunakan menu <b>Cadangan &amp; Keamanan</b> untuk ekspor berkala.</div>';
-    c.innerHTML = modeBanner + (await PAGES[nextTab]());
+    c.innerHTML = await PAGES[nextTab]();
     if (PAGE_INIT[nextTab]) PAGE_INIT[nextTab]();
-    c.scrollTop = 0;
+    renderAdminNav();
+    const scroller = c.closest('.adm-main');
+    if (scroller) scroller.scrollTop = 0;
   } catch (e) {
     console.error(e);
     c.innerHTML =
       '<div class="adm-warn">Gagal memuat halaman: ' +
       esc(e.code || e.message) +
-      (e.code === 'permission-denied' ? '<br>Pastikan sudah login admin dan rules Firestore sudah dipasang.' : '') +
       '</div>';
   }
 }
@@ -213,6 +245,10 @@ const PAGE_INIT = {};
 PAGES.ringkasan = async () => {
   await loadAdminStudents();
   const stats = computeAdminOverviewStats(config, authState.adminStudents);
+  const wl = computeWhiteLabelReadiness(config);
+  const defaultClassPasswords = ['7', '8', '9'].some(c => String(config.classPass?.[c] || '') === 'qolamun');
+  const isOwner = Boolean(sessionState.perms?.isOwner);
+
   const classCards = ['7', '8', '9']
     .map(c => {
       const babs = Array.isArray(config.bab?.[c]) ? config.bab[c] : [];
@@ -239,8 +275,40 @@ PAGES.ringkasan = async () => {
     })
     .join('');
 
+  const healthItems = [
+    {
+      ok: wl.readyCount >= 4,
+      title: 'Branding & Kontak Sekolah',
+      desc: `${wl.readyCount}/${wl.totalCount} kelengkapan identitas terisi`,
+      tab: 'branding',
+      btn: 'Atur Branding'
+    },
+    {
+      ok: !defaultClassPasswords,
+      title: 'Kata Sandi Ruang Kelas',
+      desc: defaultClassPasswords ? 'Masih memakai sandi bawaan (qolamun)' : 'Sandi kelas sudah disesuaikan',
+      tab: 'kelas',
+      btn: 'Ubah Sandi'
+    },
+    isOwner
+      ? {
+          ok: true,
+          title: 'Keamanan & Akses Gmail',
+          desc: `Login sebagai Pemilik Penuh (${sessionState.user?.email || '-'})`,
+          tab: 'akses',
+          btn: 'Kelola Gmail'
+        }
+      : {
+          ok: true,
+          title: 'Status Akun Berizin',
+          desc: `Masuk sebagai ${sessionState.user?.email || '-'} (Klien LMS)`,
+          tab: 'branding',
+          btn: 'Profil Sekolah'
+        }
+  ];
+
   return (
-    head('📊', 'Ringkasan Dapur Admin', 'Pantau data santri, materi bab, bank soal, dan akses cepat tugas harian pengajar.') +
+    head('📊', 'Ringkasan Dapur Admin', 'Pantau data santri, kesiapan sekolah, materi bab, dan akses cepat tugas harian pengajar.') +
     `<div class="kpi">
       <div><b>${stats.totalStudents}</b><span>Total Santri Terdaftar</span></div>
       <div><b>${stats.totalBabs} Bab · ${stats.totalMeetings}</b><span>Pertemuan Kurikulum</span></div>
@@ -253,8 +321,30 @@ PAGES.ringkasan = async () => {
         <button type="button" class="adm-btn green" onclick="window.app.openAdminTab('siswa')">+ Tambah Data Santri</button>
         <button type="button" class="adm-btn" onclick="window.app.setAdminNMode('bulk');window.app.openAdminTab('nilai')">💯 Input Nilai Sekelas</button>
         <button type="button" class="adm-btn ghost" onclick="window.app.openAdminTab('evaluasi')">📈 Rekap KKM &amp; CSV</button>
-        <button type="button" class="adm-btn ghost" onclick="window.app.openStudioFromAdmin()">🎨 Buka Studio Poster</button>
-        <button type="button" class="adm-btn ghost" onclick="window.app.openAdminTab('cadangan')">💾 Unduh Cadangan (.json)</button>
+        <button type="button" class="adm-btn ghost" onclick="window.app.openAdminTab('kelas')">🏫 Pengumuman &amp; Sandi</button>
+        <button type="button" class="adm-btn ghost" onclick="window.app.openStudioFromAdmin()">🎨 Studio Poster</button>
+        ${
+          isOwner
+            ? `<button type="button" class="adm-btn ghost" onclick="window.app.openAdminTab('akses')">🔑 Kelola Akses Gmail</button>
+               <button type="button" class="adm-btn ghost" onclick="window.app.openAdminTab('cadangan')">💾 Cadangan &amp; Paket</button>`
+            : ''
+        }
+      </div>
+    </div>` +
+    `<div class="adm-card">
+      <h4>Kesehatan &amp; Kesiapan Sekolah</h4>
+      <div class="adm-health-grid">
+        ${healthItems
+          .map(
+            h => `<div class="adm-health-item ${h.ok ? 'is-ok' : 'is-warn'}">
+              <div>
+                <b>${h.ok ? '✅' : '⚠️'} ${esc(h.title)}</b>
+                <small>${esc(h.desc)}</small>
+              </div>
+              <button type="button" class="adm-btn ghost sm" onclick="window.app.openAdminTab('${h.tab}')">${esc(h.btn)}</button>
+            </div>`
+          )
+          .join('')}
       </div>
     </div>` +
     `<div class="adm-cls-grid">${classCards}</div>`
@@ -263,19 +353,75 @@ PAGES.ringkasan = async () => {
 
 /* ---- 2. Branding ---- */
 PAGES.branding = () =>
-  head('🎨', 'Branding & Profil Ustaz', 'Atur judul, profil pengampu, dan deskripsi kelas di halaman utama.') +
+  head('🎨', 'Branding & Identitas Lembaga', 'Atur judul, logo sekolah, tema warna bawaan, dan profil pengampu untuk tampilan white-label.') +
   `<div class="adm-card">
-    <label class="adm-lbl">Judul Website</label><input class="adm-in" id="b-title" value="${esc(config.title)}">
+    <label class="adm-lbl">Judul Website / Nama Lembaga</label><input class="adm-in" id="b-title" value="${esc(config.title)}">
     <label class="adm-lbl">Tagline</label><input class="adm-in" id="b-tag" value="${esc(config.tagline)}">
-    <label class="adm-lbl">Nama Pengampu</label><input class="adm-in" id="b-name" value="${esc(config.pengampu)}">
-    <label class="adm-lbl">Jabatan / Keterangan Pengampu</label><input class="adm-in" id="b-role" value="${esc(config.role)}">
+    <div class="r3">
+      <div><label class="adm-lbl">Nama Pengampu</label><input class="adm-in" id="b-name" value="${esc(config.pengampu)}"></div>
+      <div><label class="adm-lbl">Jabatan / Keterangan Pengampu</label><input class="adm-in" id="b-role" value="${esc(config.role)}"></div>
+      <div>
+        <label class="adm-lbl">Tema Warna Bawaan Sekolah</label>
+        <select class="adm-in" id="b-theme">
+          <option value="sky"${(config.defaultTheme || 'sky') === 'sky' ? ' selected' : ''}>Biru Langit (Default)</option>
+          <option value="emerald"${config.defaultTheme === 'emerald' ? ' selected' : ''}>Hijau Zamrud (Madrasah)</option>
+          <option value="gold"${config.defaultTheme === 'gold' ? ' selected' : ''}>Emas Andalusia</option>
+        </select>
+      </div>
+    </div>
+    <label class="adm-lbl">Logo Sekolah (URL gambar atau unggah file lokal)</label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <input class="adm-in" id="b-school-logo" style="flex:1;min-width:220px;margin-bottom:0" value="${esc(config.schoolLogo || '')}" placeholder="Kosongkan untuk memakai lambang bawaan">
+      <label class="adm-btn ghost sm" style="cursor:pointer;margin:0">
+        🖼️ Unggah Logo
+        <input type="file" accept="image/*" style="display:none" onchange="window.app.handleSchoolLogoUpload(this)">
+      </label>
+      <button type="button" class="adm-btn ghost sm" onclick="window.app.clearSchoolLogo()">Pakai Lambang Bawaan</button>
+    </div>
     <label class="adm-lbl">Link Foto Pengampu (opsional, alamat gambar https://…)</label><input class="adm-in" id="b-photo" value="${esc(config.photo)}" placeholder="Kosongkan untuk memakai inisial nama">
+    <div class="r2">
+      <div><label class="adm-lbl">Alamat Sekolah (opsional)</label><input class="adm-in" id="b-address" value="${esc(config.schoolAddress || '')}" placeholder="Contoh: Jl. Pesantren No. 12, Bandung"></div>
+      <div><label class="adm-lbl">Kontak / WhatsApp / Situs Sekolah (opsional)</label><input class="adm-in" id="b-contact" value="${esc(config.schoolContact || '')}" placeholder="Contoh: WA 0812-3456-7890 · mtsmimha.sch.id"></div>
+    </div>
     <label class="adm-lbl">Tentang Website (muncul di pop-up logo)</label><textarea class="adm-in" id="b-about" rows="3">${esc(config.about)}</textarea>
+    <label class="adm-lbl">Catatan Lisensi / Keterangan Lembaga (opsional, tampil di pop-up Profil)</label><input class="adm-in" id="b-vendor" value="${esc(config.vendorNote || '')}" placeholder="Contoh: Lisensi Resmi Sekolah · Tahun Ajaran 2026/2027">
   </div>` +
   `<div class="adm-card"><h4>Deskripsi Kartu Ruang Kelas</h4>${['7', '8', '9']
     .map(c => `<label class="adm-lbl">Kelas ${c}</label><input class="adm-in" id="b-d${c}" value="${esc(config.classDesc[c])}">`)
     .join('')}</div>` +
   `<button type="button" class="adm-btn" onclick="window.app.saveBranding()">Simpan Branding</button>`;
+
+export function handleSchoolLogoUpload(inputEl) {
+  const file = inputEl?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 256;
+      const ratio = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const w = Math.max(1, Math.round(img.width * ratio));
+      const h = Math.max(1, Math.round(img.height * ratio));
+      const cv = document.createElement('canvas');
+      cv.width = w;
+      cv.height = h;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      const dataUrl = cv.toDataURL('image/png');
+      if ($('b-school-logo')) $('b-school-logo').value = dataUrl;
+      toast('Logo sekolah siap disimpan! Klik Simpan Branding.', 'ok');
+    };
+    img.onerror = () => toast('File gambar tidak dapat dibaca.', 'err');
+    img.src = String(reader.result || '');
+  };
+  reader.readAsDataURL(file);
+  inputEl.value = '';
+}
+
+export function clearSchoolLogo() {
+  if ($('b-school-logo')) $('b-school-logo').value = '';
+  toast('Logo dikembalikan ke lambang bawaan. Klik Simpan Branding.');
+}
 
 export function saveBranding() {
   config.title = $('b-title').value.trim() || DEFAULT_CONFIG.title;
@@ -283,10 +429,18 @@ export function saveBranding() {
   config.pengampu = $('b-name').value.trim() || DEFAULT_CONFIG.pengampu;
   config.role = $('b-role').value.trim();
   config.photo = $('b-photo').value.trim();
+  config.schoolLogo = ($('b-school-logo')?.value || '').trim();
+  config.schoolAddress = ($('b-address')?.value || '').trim();
+  config.schoolContact = ($('b-contact')?.value || '').trim();
+  const nextTheme = $('b-theme')?.value || 'sky';
+  config.defaultTheme = ['sky', 'emerald', 'gold'].includes(nextTheme) ? nextTheme : 'sky';
+  config.vendorNote = ($('b-vendor')?.value || '').trim();
   config.about = $('b-about').value.trim();
   ['7', '8', '9'].forEach(c => {
     config.classDesc[c] = $('b-d' + c).value.trim();
   });
+  syncDefaultThemeFromConfig(config.defaultTheme, true);
+  document.documentElement.dataset.theme = prefs.theme;
   persist('Branding tersimpan');
 }
 
@@ -379,13 +533,38 @@ export async function delAdminBanner(i) {
   openAdminTab('banner');
 }
 
-/* ---- 4. Pengumuman ---- */
-PAGES.pengumuman = () =>
-  head('📢', 'Papan Pengumuman', 'Pengumuman tampil di bagian atas tiap ruang kelas.') +
-  `<div class="adm-card">${['7', '8', '9']
-    .map(c => `<label class="adm-lbl">Pengumuman Kelas ${c}</label><textarea class="adm-in" id="a-${c}" rows="2">${esc(config.announcements[c])}</textarea>`)
-    .join('')}</div>` +
-  `<button type="button" class="adm-btn" onclick="window.app.saveAnn()">Simpan Pengumuman</button>`;
+/* ---- 4. Pengaturan Kelas (Pengumuman, Kata Sandi & Preset Roda Acak) ---- */
+PAGES.kelas = () =>
+  head('🏫', 'Pengaturan Kelas & Akses', 'Kelola papan pengumuman, kata kunci masuk kelas, dan daftar nama preset Roda Acak per kelas dalam satu halaman.') +
+  `<div class="adm-card">
+    <h4>📢 Papan Pengumuman Ruang Kelas</h4>
+    ${['7', '8', '9']
+      .map(c => `<label class="adm-lbl">Pengumuman Kelas ${c}</label><textarea class="adm-in" id="a-${c}" rows="2">${esc(config.announcements[c])}</textarea>`)
+      .join('')}
+    <div style="margin-top:12px"><button type="button" class="adm-btn" onclick="window.app.saveAnn()">Simpan Pengumuman</button></div>
+  </div>` +
+  `<div class="adm-card">
+    <h4>🔑 Kata Sandi Masuk Ruang Kelas</h4>
+    <div class="r3">
+      ${['7', '8', '9']
+        .map(c => `<div><label class="adm-lbl">Kata sandi Kelas ${c}</label><input class="adm-in" id="pw-${c}" value="${esc(config.classPass[c])}"></div>`)
+        .join('')}
+    </div>
+    <label class="adm-lbl">Petunjuk (hint) di pop-up sandi</label>
+    <input class="adm-in" id="pw-hint" value="${esc(config.passHint)}">
+    <div style="margin-top:12px"><button type="button" class="adm-btn" onclick="window.app.savePw()">Simpan Kata Sandi</button></div>
+  </div>` +
+  `<div class="adm-card">
+    <h4>🎰 Preset Daftar Nama Roda Acak</h4>
+    ${['7', '8', '9']
+      .map(c => `<label class="adm-lbl">Daftar Nama Siswa Kelas ${c} (pisahkan koma)</label><textarea class="adm-in" id="sp-${c}" rows="2">${esc(config.spinner[c])}</textarea>`)
+      .join('')}
+    <div style="margin-top:12px"><button type="button" class="adm-btn" onclick="window.app.saveSpinnerPreset()">Simpan Preset Roda Acak</button></div>
+  </div>`;
+
+PAGES.pengumuman = PAGES.kelas;
+PAGES.sandi = PAGES.kelas;
+PAGES.spinner = PAGES.kelas;
 
 export function saveAnn() {
   ['7', '8', '9'].forEach(c => {
@@ -393,15 +572,6 @@ export function saveAnn() {
   });
   persist('Pengumuman tersimpan');
 }
-
-/* ---- 5. Kata sandi kelas ---- */
-PAGES.sandi = () =>
-  head('🔑', 'Kata Sandi Kelas', 'Tiap kelas punya kata sandi sendiri. Siswa memasukkannya di pop-up sebelum masuk kelas.') +
-  `<div class="adm-card">${['7', '8', '9']
-    .map(c => `<label class="adm-lbl">Kata sandi Kelas ${c}</label><input class="adm-in" id="pw-${c}" value="${esc(config.classPass[c])}">`)
-    .join('')}
-    <label class="adm-lbl">Petunjuk (hint) di pop-up</label><input class="adm-in" id="pw-hint" value="${esc(config.passHint)}"></div>` +
-  `<button type="button" class="adm-btn" onclick="window.app.savePw()">Simpan Kata Sandi</button>`;
 
 export function savePw() {
   for (const c of ['7', '8', '9']) {
@@ -1312,14 +1482,6 @@ export function delQuizSoal(i) {
   persist('Soal materi dihapus').then(() => openAdminTab('soal'));
 }
 
-/* ---- 11. Preset Roda ---- */
-PAGES.spinner = () =>
-  head('🎰', 'Preset Roda Acak Per Kelas', 'Masukkan daftar nama siswa per kelas (pisahkan dengan koma).') +
-  ['7', '8', '9']
-    .map(c => `<label class="adm-lbl">Daftar Nama Siswa Kelas ${c}:</label><textarea class="adm-in" id="sp-${c}" rows="3">${esc(config.spinner[c])}</textarea>`)
-    .join('') +
-  `<div style="margin-top:22px"><button type="button" class="adm-btn" onclick="window.app.saveSpinnerPreset()">Simpan Preset Spinner</button></div>`;
-
 export function saveSpinnerPreset() {
   ['7', '8', '9'].forEach(c => {
     config.spinner[c] = $('sp-' + c).value.trim();
@@ -1455,14 +1617,240 @@ export function renderEvaluasi() {
     }</tbody></table></div>${highest ? `<div style="padding:12px 16px;font-size:12.5px;color:#94a3b8;border-top:1px solid #1b2744">Nilai rata-rata tertinggi di kelas ini: <b style="color:#fbbf24">${highest.toFixed(1)}</b></div>` : ''}</div>`;
 }
 
-/* ---- 14. Cadangan Data & Keamanan ---- */
-PAGES.cadangan = async () => {
-  await loadAdminStudents();
-  const stats = computeAdminOverviewStats(config, authState.adminStudents);
-  const creds = getLocalAdminCreds();
+/* ---- 14. Kelola Akses Gmail (Khusus Pemilik Penuh) ---- */
+PAGES.akses = async () => {
+  if (!sessionState.perms?.canManageAccessGrants) {
+    return '<div class="adm-warn">Menu ini hanya tersedia untuk Pemilik Penuh.</div>';
+  }
+  const [grants, users] = await Promise.all([DB.listAccessGrants(), DB.listUserProfiles()]);
+  authState.adminGrants = grants || [];
+  authState.adminUsers = users || [];
+
+  const activeLicensedCount = authState.adminGrants.filter(g => g.status === 'active' && g.role === 'licensed').length;
+  const activeOwnerCount = authState.adminGrants.filter(g => g.status === 'active' && g.role === 'owner').length + 1;
+  const grantEmailSet = new Set(authState.adminGrants.map(g => normalizeGmail(g.email)));
+  const freeExplorers = authState.adminUsers.filter(u => {
+    const em = normalizeGmail(u.email);
+    return em && em !== OWNER_BOOTSTRAP_EMAIL && !grantEmailSet.has(em);
+  });
 
   return (
-    head('💾', 'Cadangan Data & Keamanan', 'Ekspor seluruh pengaturan, kurikulum, mufrodat, soal, dan nilai siswa ke file JSON, atau pulihkan dari cadangan.') +
+    head('🔑', 'Kelola Akses Akun Google (Gmail)', 'Tambahkan, tangguhkan, atau hapus akun Gmail yang diberi izin masuk sebagai Akun Berizin atau Co-Owner.') +
+    `<div class="kpi">
+      <div><b>${authState.adminGrants.length}</b><span>Gmail Terdaftar</span></div>
+      <div><b>${activeLicensedCount}</b><span>Akun Berizin Aktif</span></div>
+      <div><b>${activeOwnerCount}</b><span>Pemilik Penuh</span></div>
+      <div><b>${freeExplorers.length}</b><span>Penjelajah Gratis Tercatat</span></div>
+    </div>` +
+    `<div class="adm-ok">
+      <b>Pemilik Utama Permanen:</b> <code>${esc(OWNER_BOOTSTRAP_EMAIL)}</code> · Memiliki akses penuh termasuk mengelola daftar Gmail ini dan mengekspor paket white-label.
+    </div>` +
+    `<div class="adm-card">
+      <h4>Tambah atau Perbarui Izin Gmail</h4>
+      <div class="r3">
+        <div>
+          <label class="adm-lbl">Alamat Gmail Google *</label>
+          <input type="email" class="adm-in" id="ag-email" placeholder="contoh: kepalasekolah@gmail.com">
+        </div>
+        <div>
+          <label class="adm-lbl">Nama Guru / Lembaga</label>
+          <input class="adm-in" id="ag-name" placeholder="Contoh: Ust. Ahmad · MTs Al-Hikmah">
+        </div>
+        <div>
+          <label class="adm-lbl">Tingkat Akses</label>
+          <select class="adm-in" id="ag-role">
+            <option value="licensed">Bagian 2 · Akun Berizin (Kelola LMS tanpa Ekspor Paket &amp; Kelola Gmail)</option>
+            <option value="owner">Bagian 1 · Pemilik Penuh (Full Akses Semua Fitur)</option>
+          </select>
+        </div>
+        <div>
+          <label class="adm-lbl">Status Izin</label>
+          <select class="adm-in" id="ag-status">
+            <option value="active">Aktif (Boleh Masuk Dapur Admin)</option>
+            <option value="suspended">Ditangguhkan (Turun ke Penjelajah Gratis)</option>
+          </select>
+        </div>
+        <div style="grid-column:span 2">
+          <label class="adm-lbl">Catatan Lisensi (opsional)</label>
+          <input class="adm-in" id="ag-note" placeholder="Contoh: Paket Sekolah 2026/2027">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button type="button" class="adm-btn green" onclick="window.app.saveAccessGrantForm()">+ Simpan Akses Gmail</button>
+        <button type="button" class="adm-btn ghost" onclick="window.app.clearAccessGrantForm()">Kosongkan Form</button>
+      </div>
+    </div>` +
+    `<div class="adm-card" style="padding:0;overflow:hidden">
+      <div style="padding:16px 18px 8px"><h4 style="margin:0">Daftar Gmail Berizin (${authState.adminGrants.length})</h4></div>
+      <div style="overflow-x:auto"><table class="adm-tbl">
+        <thead><tr><th>Email Gmail</th><th>Nama / Lembaga</th><th>Tingkat</th><th>Status</th><th>Aksi</th></tr></thead>
+        <tbody>
+          ${
+            authState.adminGrants.length
+              ? authState.adminGrants
+                  .map(g => {
+                    const isAct = g.status === 'active';
+                    const roleLbl = g.role === 'owner' ? '👑 Pemilik Penuh' : '🏫 Akun Berizin';
+                    return `<tr>
+                      <td class="k">${esc(g.email)}${g.note ? `<div style="font-size:11px;color:#94a3b8;font-family:inherit">${esc(g.note)}</div>` : ''}</td>
+                      <td>${esc(g.displayName || '-')}</td>
+                      <td>${roleLbl}</td>
+                      <td>${isAct ? '<span style="color:#86efac;font-weight:700">Aktif</span>' : '<span style="color:#fda4af;font-weight:700">Ditangguhkan</span>'}</td>
+                      <td>
+                        <div class="adm-row-actions">
+                          <button type="button" class="lnk y" onclick="window.app.editAccessGrant('${esc(g.id)}')">Edit</button>
+                          <button type="button" class="lnk y" onclick="window.app.toggleAccessGrantStatus('${esc(g.id)}')">${isAct ? 'Tangguhkan' : 'Aktifkan'}</button>
+                          <button type="button" class="lnk" onclick="window.app.delAccessGrant('${esc(g.id)}')">Hapus</button>
+                        </div>
+                      </td>
+                    </tr>`;
+                  })
+                  .join('')
+              : '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:24px">Belum ada Gmail tambahan. Tambahkan di form atas untuk memberi izin ke pengajar/pembeli LMS.</td></tr>'
+          }
+        </tbody>
+      </table></div>
+    </div>` +
+    `<div class="adm-card" style="padding:0;overflow:hidden">
+      <div style="padding:16px 18px 8px">
+        <h4 style="margin:0 0 4px">Riwayat Gmail Penjelajah Gratis (${freeExplorers.length})</h4>
+        <p style="margin:0;color:#94a3b8;font-size:12.5px">Akun Google yang sudah login melihat demo gratis. Klik tombol di kanan untuk langsung mengangkatnya menjadi Akun Berizin.</p>
+      </div>
+      <div style="overflow-x:auto"><table class="adm-tbl">
+        <thead><tr><th>Email Gmail</th><th>Nama Tampilan Google</th><th>Aksi Cepat</th></tr></thead>
+        <tbody>
+          ${
+            freeExplorers.length
+              ? freeExplorers
+                  .map(
+                    u => `<tr>
+                      <td class="k">${esc(u.email)}</td>
+                      <td>${esc(u.displayName || '-')}</td>
+                      <td><button type="button" class="adm-btn green sm" onclick="window.app.quickGrantGmail('${esc(
+                        String(u.email || '').replace(/'/g, "\\'")
+                      )}','${esc(String(u.displayName || '').replace(/'/g, "\\'"))}')">+ Beri Akses Berizin</button></td>
+                    </tr>`
+                  )
+                  .join('')
+              : '<tr><td colspan="3" style="text-align:center;color:#94a3b8;padding:20px">Belum ada penjelajah gratis lainnya yang login.</td></tr>'
+          }
+        </tbody>
+      </table></div>
+    </div>`
+  );
+};
+
+export function clearAccessGrantForm() {
+  if ($('ag-email')) {
+    $('ag-email').value = '';
+    $('ag-email').readOnly = false;
+  }
+  if ($('ag-name')) $('ag-name').value = '';
+  if ($('ag-role')) $('ag-role').value = 'licensed';
+  if ($('ag-status')) $('ag-status').value = 'active';
+  if ($('ag-note')) $('ag-note').value = '';
+}
+
+export function editAccessGrant(id) {
+  const g = (authState.adminGrants || []).find(x => x.id === id);
+  if (!g) return;
+  if ($('ag-email')) {
+    $('ag-email').value = g.email || '';
+    $('ag-email').readOnly = true;
+  }
+  if ($('ag-name')) $('ag-name').value = g.displayName || '';
+  if ($('ag-role')) $('ag-role').value = g.role === 'owner' ? 'owner' : 'licensed';
+  if ($('ag-status')) $('ag-status').value = g.status === 'suspended' ? 'suspended' : 'active';
+  if ($('ag-note')) $('ag-note').value = g.note || '';
+  $('ag-name')?.focus();
+}
+
+export async function saveAccessGrantForm() {
+  if (!sessionState.perms?.canManageAccessGrants) return toast('Khusus Pemilik Penuh.', 'err');
+  const email = $('ag-email')?.value || '';
+  const displayName = $('ag-name')?.value || '';
+  const role = $('ag-role')?.value || 'licensed';
+  const status = $('ag-status')?.value || 'active';
+  const note = $('ag-note')?.value || '';
+  try {
+    await DB.saveAccessGrant({ email, displayName, role, status, note });
+    toast('Akses Gmail berhasil disimpan', 'ok');
+    clearAccessGrantForm();
+    openAdminTab('akses');
+  } catch (e) {
+    console.error(e);
+    toast(e.message || 'Gagal menyimpan akses Gmail', 'err');
+  }
+}
+
+export async function toggleAccessGrantStatus(id) {
+  if (!sessionState.perms?.canManageAccessGrants) return;
+  const g = (authState.adminGrants || []).find(x => x.id === id);
+  if (!g) return;
+  const nextStatus = g.status === 'active' ? 'suspended' : 'active';
+  try {
+    await DB.saveAccessGrant({
+      email: g.email,
+      displayName: g.displayName || '',
+      role: g.role || 'licensed',
+      status: nextStatus,
+      note: g.note || ''
+    });
+    toast(nextStatus === 'active' ? 'Akses Gmail diaktifkan kembali' : 'Akses Gmail ditangguhkan', 'ok');
+    openAdminTab('akses');
+  } catch (e) {
+    console.error(e);
+    toast(e.message || 'Gagal memperbarui status', 'err');
+  }
+}
+
+export async function quickGrantGmail(email, displayName) {
+  if (!sessionState.perms?.canManageAccessGrants) return;
+  const ok = await confirmDialog(`Berikan akses Klien Berizin kepada ${email}?`, 'Beri Akses');
+  if (!ok) return;
+  try {
+    await DB.saveAccessGrant({
+      email,
+      displayName,
+      role: 'licensed',
+      status: 'active',
+      note: 'Diberi izin via Riwayat Login'
+    });
+    toast(`${email} kini menjadi Akun Berizin`, 'ok');
+    openAdminTab('akses');
+  } catch (e) {
+    console.error(e);
+    toast(e.message || 'Gagal memberi akses', 'err');
+  }
+}
+
+export async function delAccessGrant(id) {
+  if (!sessionState.perms?.canManageAccessGrants) return;
+  const g = (authState.adminGrants || []).find(x => x.id === id);
+  if (!g) return;
+  const ok = await confirmDialog(`Hapus izin ${g.email}? Akun tersebut akan otomatis kembali ke Mode Penjelajah Gratis.`, 'Hapus Izin');
+  if (!ok) return;
+  try {
+    await DB.deleteAccessGrant(id);
+    toast('Izin Gmail dihapus');
+    openAdminTab('akses');
+  } catch (e) {
+    console.error(e);
+    toast(e.message || 'Gagal menghapus izin', 'err');
+  }
+}
+
+/* ---- 15. Cadangan Data & Paket White-Label (Khusus Pemilik Penuh) ---- */
+PAGES.cadangan = async () => {
+  if (!sessionState.perms?.canManageBackupsAndPackages) {
+    return '<div class="adm-warn">Menu Cadangan &amp; Paket hanya tersedia untuk Pemilik Penuh.</div>';
+  }
+  await loadAdminStudents();
+  const stats = computeAdminOverviewStats(config, authState.adminStudents);
+  const wl = computeWhiteLabelReadiness(config);
+
+  return (
+    head('💾', 'Cadangan Data & Paket Sekolah', 'Ekspor seluruh pengaturan, kurikulum, mufrodat, soal, dan nilai siswa ke file JSON, atau pulihkan dari cadangan.') +
     `<div class="adm-card">
       <h4>Ekspor &amp; Pemulihan Data Lengkap (.json)</h4>
       <p style="margin:0 0 14px;color:#94a3b8;font-size:13.5px;line-height:1.6">
@@ -1476,25 +1864,44 @@ PAGES.cadangan = async () => {
         </label>
       </div>
     </div>` +
-    (USE_FB
-      ? `<div class="adm-card"><h4>Keamanan Akun</h4><p style="margin:0;color:#94a3b8;font-size:13.5px">Mode Firebase aktif — pengelolaan email &amp; password admin diatur langsung melalui Firebase Console.</p></div>`
-      : `<div class="adm-card">
-          <h4>Keamanan Akses Admin Lokal</h4>
-          <p style="margin:0 0 12px;color:#94a3b8;font-size:13px">Saat ini menggunakan kredensial ${creds.isDefault ? '<b>bawaan (admin / admin)</b>' : '<b>kustom</b>'}. Disarankan mengganti password jika perangkat dipakai bersama di sekolah.</p>
-          <div class="r3">
-            <div><label class="adm-lbl">Username Admin Baru</label><input class="adm-in" id="sec-user" value="${esc(creds.user)}" placeholder="admin"></div>
-            <div><label class="adm-lbl">Password Baru (min. 4 huruf/angka)</label><input type="password" class="adm-in" id="sec-pass" placeholder="Minimal 4 karakter"></div>
-            <div><label class="adm-lbl">Ulangi Password Baru</label><input type="password" class="adm-in" id="sec-pass2" placeholder="Ketik ulang password"></div>
-          </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <button type="button" class="adm-btn" onclick="window.app.saveLocalAdminPass()">Simpan Kredensial Admin</button>
-            ${!creds.isDefault ? '<button type="button" class="adm-btn ghost" onclick="window.app.resetLocalAdminPass()">Kembalikan ke Bawaan (admin/admin)</button>' : ''}
-          </div>
-        </div>`)
+    `<div class="adm-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+        <h4 style="margin:0">Paket Template Jual &amp; Distribusi Sekolah (White-Label)</h4>
+        <span class="adm-badge">${wl.readyCount} / ${wl.totalCount} Siap Pasang</span>
+      </div>
+      <p style="margin:0 0 12px;color:#94a3b8;font-size:13.5px;line-height:1.6">
+        Siapkan aplikasi kosong siap pakai untuk sekolah pembeli (mempertahankan branding, logo &amp; kontak sekolah, mengosongkan data demo &amp; siswa), atau unduh langsung file Paket Sekolah Siap Pasang.
+      </p>
+      <div class="adm-wl-checks">
+        ${wl.checks
+          .map(
+            c => `<div class="adm-wl-item ${c.ok ? 'is-ok' : 'is-miss'}">
+              <span>${c.ok ? '✅' : '⏳'}</span>
+              <div>
+                <b>${esc(c.label)}</b>
+                ${c.ok ? '' : `<small>${esc(c.hint)}</small>`}
+              </div>
+            </div>`
+          )
+          .join('')}
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px">
+        <button type="button" class="adm-btn green" onclick="window.app.downloadWhiteLabelPackage()">📦 Unduh Paket Sekolah Siap Pasang (.json)</button>
+        <button type="button" class="adm-btn" onclick="window.app.applyCleanStarterTemplate()">🧹 Terapkan Template Bersih (Sekolah Baru)</button>
+        <button type="button" class="adm-btn ghost" onclick="window.app.restoreDemoTemplate()">✨ Isi Data Contoh Demo</button>
+      </div>
+    </div>` +
+    `<div class="adm-card">
+      <h4>Keamanan Akun Google</h4>
+      <p style="margin:0;color:#94a3b8;font-size:13.5px;line-height:1.6">
+        LMS dilindungi autentikasi wajib Google (Gmail) &amp; aturan hak akses 3 tingkat di Firebase. Gunakan menu <b>🔑 Kelola Akses Gmail</b> untuk menambah atau mencabut izin pengguna kapan saja.
+      </p>
+    </div>`
   );
 };
 
 export async function exportAdminBackup() {
+  if (!sessionState.perms?.canManageBackupsAndPackages) return toast('Fitur cadangan khusus Pemilik Penuh.', 'err');
   await loadAdminStudents();
   const payload = {
     app: 'baitul-arabiyyah-mimha',
@@ -1507,6 +1914,10 @@ export async function exportAdminBackup() {
 }
 
 export function importAdminBackup(inputEl) {
+  if (!sessionState.perms?.canManageBackupsAndPackages) {
+    if (inputEl) inputEl.value = '';
+    return toast('Fitur pemulihan cadangan khusus Pemilik Penuh.', 'err');
+  }
   const file = inputEl?.files?.[0];
   if (!file) return;
   const reader = new FileReader();
@@ -1548,38 +1959,67 @@ export function importAdminBackup(inputEl) {
   reader.readAsText(file);
 }
 
-export function saveLocalAdminPass() {
-  const user = $('sec-user')?.value.trim();
-  const pass = $('sec-pass')?.value || '';
-  const pass2 = $('sec-pass2')?.value || '';
-  if (!user) {
-    toast('Username admin tidak boleh kosong', 'err');
-    return;
-  }
-  if (pass.length < 4) {
-    toast('Password minimal 4 karakter', 'err');
-    return;
-  }
-  if (pass !== pass2) {
-    toast('Ulangi password belum sama', 'err');
-    return;
-  }
-  if (saveLocalAdminCreds(user, pass)) {
-    toast('Username & password admin lokal diperbarui', 'ok');
+export async function applyCleanStarterTemplate() {
+  if (!sessionState.perms?.canManageBackupsAndPackages) return toast('Fitur template khusus Pemilik Penuh.', 'err');
+  const ok = await confirmDialog(
+    'Kosongkan materi contoh, mufrodat, video, dan bank soal menjadi template bersih untuk sekolah baru? (Branding & logo tetap dipertahankan.)',
+    'Siapkan Template Bersih'
+  );
+  if (!ok) return;
+  const starter = createCleanStarterConfig(config);
+  setConfig(starter);
+  if (await persist('Template bersih sekolah baru siap digunakan')) {
     openAdminTab('cadangan');
   }
 }
 
-export async function resetLocalAdminPass() {
-  const ok = await confirmDialog('Kembalikan username dan password admin lokal menjadi admin / admin?', 'Reset Kredensial');
+export function downloadWhiteLabelPackage() {
+  if (!sessionState.perms?.canManageBackupsAndPackages) return toast('Fitur ekspor paket khusus Pemilik Penuh.', 'err');
+  const pkg = buildWhiteLabelStarterPackage(config);
+  const slug =
+    String(config.title || 'sekolah')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'sekolah';
+  downloadTextFile(`paket-sekolah-${slug}-${today()}.json`, JSON.stringify(pkg, null, 2), 'application/json');
+  toast('Paket sekolah siap pasang berhasil diunduh', 'ok');
+}
+
+export async function restoreDemoTemplate() {
+  if (!sessionState.perms?.canManageBackupsAndPackages) return toast('Fitur isi demo khusus Pemilik Penuh.', 'err');
+  const ok = await confirmDialog(
+    'Isi kembali kurikulum bab, mufrodat, video, dan soal contoh demo? (Data siswa TIDAK dihapus.)',
+    'Isi Data Demo'
+  );
   if (!ok) return;
-  resetLocalAdminCreds();
-  toast('Kredensial admin dikembalikan ke bawaan', 'ok');
-  openAdminTab('cadangan');
+  const demo = clone(DEFAULT_CONFIG);
+  demo.title = config.title || DEFAULT_CONFIG.title;
+  demo.tagline = config.tagline || DEFAULT_CONFIG.tagline;
+  demo.pengampu = config.pengampu || DEFAULT_CONFIG.pengampu;
+  demo.role = config.role || DEFAULT_CONFIG.role;
+  demo.photo = config.photo || '';
+  demo.schoolLogo = config.schoolLogo || '';
+  demo.schoolAddress = config.schoolAddress || '';
+  demo.schoolContact = config.schoolContact || '';
+  demo.defaultTheme = config.defaultTheme || 'sky';
+  demo.vendorNote = config.vendorNote || '';
+  setConfig(demo);
+  if (await persist('Data contoh demo berhasil dimuat')) {
+    openAdminTab('cadangan');
+  }
+}
+
+export function saveLocalAdminPass() {
+  toast('Keamanan akun dikelola melalui login Google (Gmail).');
+}
+
+export async function resetLocalAdminPass() {
+  toast('Keamanan akun dikelola melalui login Google (Gmail).');
 }
 
 /* ---- Reset ---- */
 export async function resetConfig() {
+  if (!sessionState.perms?.canResetConfig) return toast('Reset awal khusus Pemilik Penuh.', 'err');
   const ok = await confirmDialog(
     'Kembalikan semua pengaturan, bab, mufrodat, banner, dan pengumuman ke bawaan? (Data siswa & nilai TIDAK ikut dihapus.)',
     'Reset Pengaturan'

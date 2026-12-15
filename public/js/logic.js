@@ -53,6 +53,11 @@ export const DEFAULT_CONFIG = {
   pengampu: 'Muhammad Yusuf A., S.Pd',
   role: 'Guru Pengampu Bahasa Arab MIMHa',
   photo: '',
+  schoolLogo: '',
+  schoolAddress: '',
+  schoolContact: '',
+  defaultTheme: 'sky',
+  vendorNote: '',
   about: 'Platform pembelajaran mandiri untuk santri menguasai bahasa Arab secara interaktif, menyenangkan, dan terstruktur.',
   classDesc: {
     '7': 'Mufrodat Dasar, Perkenalan & Peralatan Sekolah',
@@ -1000,7 +1005,8 @@ export const DEFAULT_GAME_PROFILE = {
   dailyClaimed: false,
   dishesCooked: 0,
   scholarStars: 0,
-  relicsCount: 0
+  relicsCount: 0,
+  flashQuizDone: 0
 };
 
 export function normalizeGameModeId(modeId) {
@@ -1058,7 +1064,8 @@ export function updateGameProfile(profile, runResult = {}) {
     coins: base.coins + earnedCoins,
     bestScore: Math.max(base.bestScore, score),
     gamesPlayed: base.gamesPlayed + 1,
-    wordsMastered: base.wordsMastered + correctCount
+    wordsMastered: base.wordsMastered + correctCount,
+    flashQuizDone: (Number(base.flashQuizDone) || 0) + (runResult.flashQuizCompleted ? 1 : 0)
   };
 }
 
@@ -1966,7 +1973,410 @@ export function validateBackupPayload(rawObj) {
   };
 }
 
+/* ===================== TAHAP 1: MASKOT, STREAK, SERTIFIKAT & WHITE-LABEL ===================== */
+export const MASCOT_GREETINGS = [
+  { ar: 'أَهْلاً يَا صَدِيقِي!', id: 'Halo sahabatku! Ayo belajar bahasa Arab hari ini!' },
+  { ar: 'هَيَّا نَتَعَلَّمُ مَعًا!', id: 'Mari belajar bersama dengan gembira!' },
+  { ar: 'مَنْ جَدَّ وَجَدَ!', id: 'Siapa bersungguh-sungguh pasti berhasil!' },
+  { ar: 'بَارَكَ اللَّهُ فِيكُمْ', id: 'Semoga Allah memberkahi belajarmu hari ini!' }
+];
 
+export function pickWordOfTheDay(mufrodatList, dateStr = '2026-12-15') {
+  const list = Array.isArray(mufrodatList) && mufrodatList.length ? mufrodatList : DEFAULT_CONFIG.mufrodat;
+  const key = String(dateStr || '2026-12-15').slice(0, 10);
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  const idx = hash % list.length;
+  return list[idx] || DEFAULT_CONFIG.mufrodat[0];
+}
 
+function prevDayIso(dateStr) {
+  const parts = String(dateStr || '').split('-').map(Number);
+  if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) return '';
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] - 1));
+  return dt.toISOString().slice(0, 10);
+}
 
+export function updateDailyStreak(streakObj, dateStr) {
+  const todayStr = String(dateStr || '').slice(0, 10);
+  const base = streakObj && typeof streakObj === 'object' ? streakObj : {};
+  const count = Math.max(0, Number(base.count) || 0);
+  const lastDate = String(base.lastDate || '').slice(0, 10);
+  const claimedDate = String(base.claimedDate || '').slice(0, 10);
+
+  if (!todayStr) {
+    return { count: Math.max(1, count), lastDate, claimedDate };
+  }
+  if (lastDate === todayStr) {
+    return { count: Math.max(1, count), lastDate: todayStr, claimedDate };
+  }
+  const yesterday = prevDayIso(todayStr);
+  const nextCount = lastDate && lastDate === yesterday ? Math.max(1, count) + 1 : 1;
+  return { count: nextCount, lastDate: todayStr, claimedDate };
+}
+
+export function claimDailyMissionBonus(streakObj, gameProfileObj, dateStr) {
+  const todayStr = String(dateStr || '').slice(0, 10);
+  const updatedStreak = updateDailyStreak(streakObj, todayStr);
+  const profile = Object.assign({}, DEFAULT_GAME_PROFILE, gameProfileObj || {});
+  if (updatedStreak.claimedDate === todayStr) {
+    return {
+      ok: false,
+      alreadyClaimed: true,
+      streak: updatedStreak,
+      profile,
+      rewardCoins: 0,
+      rewardXp: 0
+    };
+  }
+  const rewardCoins = 15;
+  const rewardXp = 20;
+  const nextStreak = Object.assign({}, updatedStreak, { claimedDate: todayStr });
+  const nextProfile = updateGameProfile(profile, {
+    earnedCoins: rewardCoins,
+    earnedXp: rewardXp,
+    score: 0,
+    correctCount: 0
+  });
+  return {
+    ok: true,
+    alreadyClaimed: false,
+    streak: nextStreak,
+    profile: nextProfile,
+    rewardCoins,
+    rewardXp
+  };
+}
+
+export function buildCertificateData({
+  studentName = '',
+  nisn = '',
+  cls = '7',
+  babTitle = '',
+  schoolTitle = DEFAULT_CONFIG.title,
+  teacherName = DEFAULT_CONFIG.pengampu,
+  avgScore = null,
+  dateStr = ''
+} = {}) {
+  const cleanName = String(studentName || '').trim() || 'Santri Teladan';
+  const cleanCls = ['7', '8', '9'].includes(String(cls)) ? String(cls) : '7';
+  const cleanBab = String(babTitle || '').trim() || `Materi Pokok Kelas ${cleanCls}`;
+  const cleanSchool = String(schoolTitle || '').trim() || DEFAULT_CONFIG.title;
+  const cleanTeacher = String(teacherName || '').trim() || DEFAULT_CONFIG.pengampu;
+  const scoreNum = avgScore !== null && avgScore !== undefined && Number.isFinite(Number(avgScore))
+    ? Math.max(0, Math.min(100, Number(avgScore)))
+    : null;
+  const scoreText = scoreNum !== null ? `Nilai Rata-rata: ${scoreNum.toFixed(1)} · Tuntas KKM` : 'Telah Menuntaskan Pembelajaran Bab';
+  return {
+    studentName: cleanName,
+    nisn: sanitizeNisn(nisn),
+    cls: cleanCls,
+    babTitle: cleanBab,
+    schoolTitle: cleanSchool,
+    teacherName: cleanTeacher,
+    scoreNum,
+    scoreText,
+    dateStr: String(dateStr || '').trim() || new Date().toISOString().slice(0, 10)
+  };
+}
+
+export function createCleanStarterConfig(currentConfig) {
+  const src = currentConfig && typeof currentConfig === 'object' ? currentConfig : DEFAULT_CONFIG;
+  const title = String(src.title || DEFAULT_CONFIG.title).trim() || DEFAULT_CONFIG.title;
+  const pengampu = String(src.pengampu || DEFAULT_CONFIG.pengampu).trim() || DEFAULT_CONFIG.pengampu;
+  const next = clone(DEFAULT_CONFIG);
+  next.title = title;
+  next.tagline = String(src.tagline || DEFAULT_CONFIG.tagline);
+  next.pengampu = pengampu;
+  next.role = String(src.role || `Guru Pengampu Bahasa Arab · ${title}`);
+  next.photo = String(src.photo || '');
+  next.schoolLogo = String(src.schoolLogo || '');
+  next.schoolAddress = String(src.schoolAddress || '');
+  next.schoolContact = String(src.schoolContact || '');
+  next.defaultTheme = ['sky', 'emerald', 'gold'].includes(src.defaultTheme) ? src.defaultTheme : 'sky';
+  next.vendorNote = String(src.vendorNote || '');
+  next.about = String(src.about || DEFAULT_CONFIG.about);
+  next.classDesc = Object.assign({}, DEFAULT_CONFIG.classDesc, src.classDesc || {});
+  next.announcements = {
+    '7': `Selamat datang di Ruang Kelas 7 · ${title}.`,
+    '8': `Selamat datang di Ruang Kelas 8 · ${title}.`,
+    '9': `Selamat datang di Ruang Kelas 9 · ${title}.`
+  };
+  next.classPass = Object.assign({}, DEFAULT_CONFIG.classPass, src.classPass || {});
+  next.passHint = String(src.passHint || DEFAULT_CONFIG.passHint);
+  next.spinner = { '7': '', '8': '', '9': '' };
+  next.videos = [];
+  next.mufrodat = [];
+  next.quizBank = [];
+  next.banners = [
+    {
+      id: 'bn-starter',
+      format: '16:9',
+      theme: next.defaultTheme === 'emerald' ? 'emerald' : 'sapphire',
+      bgImage: next.defaultTheme === 'emerald' ? ASSET_PATHS.posterEmerald : ASSET_PATHS.bannerSapphire,
+      kicker: title,
+      arab: 'أَهْلاً وَسَهْلاً بِكُمْ يَا طُلَّابَ العِلْمِ',
+      title: `Selamat Datang di ${title}`,
+      subtitle: 'Silakan buka Ruang Kelas, Bank Mufrodat, atau Arena Game Belajar.',
+      footer: `${pengampu} · Kelas 7, 8 & 9`,
+      createdAt: new Date().toISOString().slice(0, 10)
+    }
+  ];
+  next.bab = {
+    '7': [{ no: '1', judul: 'Bab 1 Kelas 7', desc: '', tp: '', kaidah: { title: '', formula: '', notes: '' }, hiwar: [], pertemuan: [{ no: '1', judul: 'Pertemuan Pertama', isi: '', alur: '', slide: '', lkpd: '', game: '', gameNote: '' }] }],
+    '8': [{ no: '1', judul: 'Bab 1 Kelas 8', desc: '', tp: '', kaidah: { title: '', formula: '', notes: '' }, hiwar: [], pertemuan: [{ no: '1', judul: 'Pertemuan Pertama', isi: '', alur: '', slide: '', lkpd: '', game: '', gameNote: '' }] }],
+    '9': [{ no: '1', judul: 'Bab 1 Kelas 9', desc: '', tp: '', kaidah: { title: '', formula: '', notes: '' }, hiwar: [], pertemuan: [{ no: '1', judul: 'Pertemuan Pertama', isi: '', alur: '', slide: '', lkpd: '', game: '', gameNote: '' }] }]
+  };
+  return next;
+}
+
+/* ===================== TAHAP 2 & 3: LENCANA SANTRI & WHITE-LABEL PACKAGER ===================== */
+export const BADGE_CATALOG = [
+  {
+    id: 'first_step',
+    icon: '🌱',
+    title: 'Langkah Pertama',
+    arab: 'خُطْوَةٌ أُولَى',
+    desc: 'Selesaikan minimal 1 pertemuan di Ruang Kelas',
+    check: s => (s.meetingsCount || 0) >= 1
+  },
+  {
+    id: 'hafiz_mufrodat',
+    icon: '📖',
+    title: 'Penghafal Mufrodat',
+    arab: 'حَافِظُ الْمُفْرَدَاتِ',
+    desc: 'Tandai minimal 5 kosakata hafal di Bank Mufrodat',
+    check: s => (s.masteredCount || 0) >= 5
+  },
+  {
+    id: 'flash_master',
+    icon: '⚡',
+    title: 'Bintang Kuis Kilat',
+    arab: 'نَجْمُ الْمُسَابَقَةِ',
+    desc: 'Tuntaskan minimal 1 sesi Kuis Kilat Mufrodat',
+    check: s => (s.flashQuizDone || 0) >= 1
+  },
+  {
+    id: 'streak_warrior',
+    icon: '🔥',
+    title: 'Santri Istiqamah',
+    arab: 'اَلْمُدَاوِمُ',
+    desc: 'Pertahankan streak belajar 3 hari berturut-turut',
+    check: s => (s.streakCount || 0) >= 3
+  },
+  {
+    id: 'village_champion',
+    icon: '🏰',
+    title: 'Pahlawan Desa',
+    arab: 'بَطَلُ الْقَرْيَةِ',
+    desc: 'Mainkan duel atau aktivitas di Desa Hikmah',
+    check: s => (s.gamesPlayed || 0) >= 1
+  },
+  {
+    id: 'treasurer',
+    icon: '🪙',
+    title: 'Kolektor Dinar',
+    arab: 'جَامِعُ الدِّينَارِ',
+    desc: 'Kumpulkan minimal 50 Koin Desa',
+    check: s => (s.coins || 0) >= 50
+  }
+];
+
+export function computeEarnedBadges(stats = {}) {
+  const safeStats = {
+    masteredCount: Math.max(0, Number(stats.masteredCount) || 0),
+    meetingsCount: Math.max(0, Number(stats.meetingsCount) || 0),
+    flashQuizDone: Math.max(0, Number(stats.flashQuizDone) || 0),
+    streakCount: Math.max(0, Number(stats.streakCount) || 0),
+    gamesPlayed: Math.max(0, Number(stats.gamesPlayed) || 0),
+    coins: Math.max(0, Number(stats.coins) || 0)
+  };
+  const all = BADGE_CATALOG.map(b => ({
+    id: b.id,
+    icon: b.icon,
+    title: b.title,
+    arab: b.arab,
+    desc: b.desc,
+    unlocked: Boolean(b.check(safeStats))
+  }));
+  const unlocked = all.filter(b => b.unlocked);
+  const locked = all.filter(b => !b.unlocked);
+  return {
+    all,
+    unlocked,
+    locked,
+    unlockedCount: unlocked.length,
+    totalCount: all.length
+  };
+}
+
+export function computeWhiteLabelReadiness(cfg) {
+  const c = cfg && typeof cfg === 'object' ? cfg : {};
+  const checks = [
+    {
+      id: 'title',
+      label: 'Nama Sekolah / Lembaga',
+      ok: Boolean(String(c.title || '').trim()),
+      hint: 'Isi nama lembaga pada menu Branding.'
+    },
+    {
+      id: 'pengampu',
+      label: 'Profil Guru Pengampu',
+      ok: Boolean(String(c.pengampu || '').trim()),
+      hint: 'Isi nama pengampu agar tampil di beranda & piagam.'
+    },
+    {
+      id: 'logo',
+      label: 'Logo Sekolah Khusus',
+      ok: Boolean(String(c.schoolLogo || '').trim()),
+      hint: 'Unggah logo sekolah di menu Branding (opsional jika ingin lambang bawaan).'
+    },
+    {
+      id: 'contact',
+      label: 'Alamat & Kontak Sekolah',
+      ok: Boolean(String(c.schoolContact || '').trim() || String(c.schoolAddress || '').trim()),
+      hint: 'Lengkapi kontak/alamat sekolah agar footer & pop-up terlihat resmi.'
+    },
+    {
+      id: 'license',
+      label: 'Catatan Lisensi Sekolah',
+      ok: Boolean(String(c.vendorNote || '').trim()),
+      hint: 'Tambahkan keterangan lisensi tahun ajaran pada menu Branding.'
+    }
+  ];
+  const readyCount = checks.filter(x => x.ok).length;
+  return {
+    checks,
+    readyCount,
+    totalCount: checks.length,
+    isReady: readyCount >= 4
+  };
+}
+
+export function buildWhiteLabelStarterPackage(cfg, exportedAt = new Date().toISOString()) {
+  const starterConfig = createCleanStarterConfig(cfg);
+  return {
+    app: 'baitul-arabiyyah-whitelabel',
+    version: '2.0',
+    exportedAt,
+    config: starterConfig,
+    students: {}
+  };
+}
+
+/* ===================== 3-TIER GOOGLE AUTH & GMAIL ACCESS CONTROL ===================== */
+export const OWNER_BOOTSTRAP_EMAIL = 'yusufardiansyach310822@gmail.com';
+
+export function normalizeGmail(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
+export function isValidEmailAddress(email) {
+  const clean = normalizeGmail(email);
+  return clean.length >= 5 && clean.length <= 120 && /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/.test(clean);
+}
+
+export function emailToGrantId(email) {
+  return normalizeGmail(email).replace(/[^a-z0-9]/g, '_');
+}
+
+export function resolveUserAccessRole({ email = '', emailVerified = false, grantDoc = null } = {}) {
+  const cleanEmail = normalizeGmail(email);
+  if (!cleanEmail || !emailVerified) return 'guest';
+  if (cleanEmail === OWNER_BOOTSTRAP_EMAIL) return 'owner';
+  if (grantDoc && typeof grantDoc === 'object' && grantDoc.status === 'active') {
+    if (grantDoc.role === 'owner') return 'owner';
+    if (grantDoc.role === 'licensed') return 'licensed';
+  }
+  return 'free';
+}
+
+export function getRolePermissions(role = 'guest') {
+  const isOwner = role === 'owner';
+  const isLicensed = isOwner || role === 'licensed';
+  const isFree = role === 'free';
+  const isSignedIn = role !== 'guest';
+  const labels = {
+    owner: 'Pemilik Penuh (Full Admin)',
+    licensed: 'Akun Berizin (Klien LMS)',
+    free: 'Akses Gratis (Penjelajah)',
+    guest: 'Belum Masuk'
+  };
+  const badges = {
+    owner: 'Pemilik Penuh',
+    licensed: 'Berizin',
+    free: 'Penjelajah Gratis',
+    guest: 'Belum Masuk'
+  };
+  return {
+    role,
+    isSignedIn,
+    isOwner,
+    isLicensed,
+    isFree,
+    canOpenAdmin: isLicensed,
+    canEditLmsContent: isLicensed,
+    canManageStudents: isLicensed,
+    canManageAccessGrants: isOwner,
+    canManageBackupsAndPackages: isOwner,
+    canResetConfig: isOwner,
+    roleLabel: labels[role] || labels.guest,
+    roleBadgeShort: badges[role] || badges.guest
+  };
+}
+
+export function validateAccessGrantInput({ email = '', displayName = '', role = 'licensed', status = 'active', note = '' } = {}) {
+  const cleanEmail = normalizeGmail(email);
+  if (!isValidEmailAddress(cleanEmail)) {
+    return { ok: false, error: 'Masukkan alamat email Google (Gmail) yang valid.' };
+  }
+  if (cleanEmail === OWNER_BOOTSTRAP_EMAIL) {
+    return { ok: false, error: 'Akun pemilik utama sudah otomatis memiliki akses penuh.' };
+  }
+  const cleanRole = role === 'owner' ? 'owner' : 'licensed';
+  const cleanStatus = status === 'suspended' ? 'suspended' : 'active';
+  const cleanName = String(displayName || '').trim().slice(0, 120);
+  const cleanNote = String(note || '').trim().slice(0, 200);
+  return {
+    ok: true,
+    grantId: emailToGrantId(cleanEmail),
+    data: {
+      email: cleanEmail,
+      displayName: cleanName,
+      role: cleanRole,
+      status: cleanStatus,
+      note: cleanNote
+    }
+  };
+}
+
+export function prepareSiteConfigPayload(rawCfg, uid = '') {
+  const merged = mergeConfig(rawCfg);
+  return {
+    title: String(merged.title || DEFAULT_CONFIG.title).trim().slice(0, 160) || DEFAULT_CONFIG.title,
+    tagline: String(merged.tagline || '').slice(0, 240),
+    pengampu: String(merged.pengampu || DEFAULT_CONFIG.pengampu).trim().slice(0, 120) || DEFAULT_CONFIG.pengampu,
+    role: String(merged.role || '').slice(0, 160),
+    photo: String(merged.photo || '').slice(0, 1000),
+    schoolLogo: String(merged.schoolLogo || '').slice(0, 200000),
+    schoolAddress: String(merged.schoolAddress || '').slice(0, 240),
+    schoolContact: String(merged.schoolContact || '').slice(0, 200),
+    defaultTheme: ['sky', 'emerald', 'gold'].includes(merged.defaultTheme) ? merged.defaultTheme : 'sky',
+    vendorNote: String(merged.vendorNote || '').slice(0, 240),
+    about: String(merged.about || '').slice(0, 1000),
+    passHint: String(merged.passHint || '').slice(0, 200),
+    classDesc: merged.classDesc,
+    announcements: merged.announcements,
+    classPass: merged.classPass,
+    spinner: merged.spinner,
+    videos: (merged.videos || []).slice(0, 200),
+    banners: (merged.banners || []).slice(0, 40),
+    mufrodat: (merged.mufrodat || []).slice(0, 1500),
+    bab: merged.bab,
+    quizBank: (merged.quizBank || []).slice(0, 1500),
+    updatedBy: String(uid || '').slice(0, 128)
+  };
+}
 

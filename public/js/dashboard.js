@@ -1,21 +1,40 @@
 import {
   ASSET_PATHS,
   MAHFUZHAT,
+  MASCOT_GREETINGS,
   WELCOME_PHRASES,
+  computeEarnedBadges,
   computeRankInfo,
   esc,
   getHeroById,
+  pickWordOfTheDay,
   safeUrl
 } from './logic.js';
 import {
   $,
   ar,
   beep,
+  claimDailyBonusState,
+  closeModal,
+  completedMeetings,
+  confetti,
   config,
+  dailyStreak,
+  fanfare,
   gameProfile,
+  masteredMufrodat,
   openModal,
-  state
+  refreshDailyStreak,
+  speak,
+  state,
+  toast,
+  today
 } from './state.js';
+
+let dashboardSwitchViewFn = null;
+export function setDashboardSwitchView(fn) {
+  dashboardSwitchViewFn = fn;
+}
 
 export function avatarHTML(size) {
   const p = safeUrl(config.photo);
@@ -46,6 +65,27 @@ export function applyBranding() {
   if ($('pu-role')) $('pu-role').textContent = config.role;
   if ($('pw-title')) $('pw-title').textContent = config.title;
   if ($('pw-about')) $('pw-about').textContent = config.about;
+  const vendorNoteEl = $('pw-vendor-note');
+  if (vendorNoteEl) {
+    const vn = String(config.vendorNote || '').trim();
+    vendorNoteEl.textContent = vn;
+    vendorNoteEl.classList.toggle('hidden', !vn);
+  }
+  const contactParts = [String(config.schoolAddress || '').trim(), String(config.schoolContact || '').trim()].filter(Boolean);
+  const contactText = contactParts.join(' · ');
+  const pwContactEl = $('pw-contact');
+  if (pwContactEl) {
+    pwContactEl.textContent = contactText;
+    pwContactEl.classList.toggle('hidden', !contactText);
+  }
+  const footerContactEl = $('footer-contact');
+  if (footerContactEl) {
+    footerContactEl.textContent = contactText;
+    footerContactEl.classList.toggle('hidden', !contactText);
+  }
+  const logoSrc = safeUrl(config.schoolLogo) || ASSET_PATHS.emblem;
+  if ($('academy-logo-hero')) $('academy-logo-hero').src = logoSrc;
+  if ($('academy-logo-modal')) $('academy-logo-modal').src = logoSrc;
   if ($('footer-copy')) $('footer-copy').textContent = '© ' + new Date().getFullYear() + ' ' + config.title;
 
   ['7', '8', '9'].forEach(c => {
@@ -79,10 +119,35 @@ export function renderWelcomePhrase(anim = false) {
   }, 240);
 }
 
-export function nextWelcomePhrase(withSound = false) {
+export function spawnHijaiyahBurst(originEl) {
+  const host = originEl && originEl.getBoundingClientRect ? originEl : $('qitthun-mascot-btn');
+  if (!host) return;
+  const r = host.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  const glyphs = ['أ', 'ب', 'ت', '✦', 'ع'];
+  glyphs.forEach((ch, i) => {
+    const el = document.createElement('span');
+    el.className = 'hijaiyah-particle';
+    el.textContent = ch;
+    const angle = (-Math.PI * 0.85) + (i / (glyphs.length - 1)) * (Math.PI * 0.7);
+    const dist = 38 + (i % 2) * 18;
+    el.style.left = `${cx}px`;
+    el.style.top = `${cy}px`;
+    el.style.setProperty('--tx', `${Math.round(Math.cos(angle) * dist)}px`);
+    el.style.setProperty('--ty', `${Math.round(Math.sin(angle) * dist - 14)}px`);
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 750);
+  });
+}
+
+export function nextWelcomePhrase(withSound = false, originEl = null) {
   state.welcomeIdx = (state.welcomeIdx + 1) % WELCOME_PHRASES.length;
   renderWelcomePhrase(true);
-  if (withSound) beep(820, 0.06, 0.05);
+  if (withSound) {
+    beep(820, 0.06, 0.05);
+    spawnHijaiyahBurst(originEl);
+  }
 }
 
 export function renderMahf(anim = false) {
@@ -244,10 +309,23 @@ export function renderFeatureCounts() {
   if ($('fc-meta-poster')) $('fc-meta-poster').textContent = `${bannerCount} Karya Terpasang`;
 }
 
+export function getCurrentBadgeSummary() {
+  const st = refreshDailyStreak();
+  return computeEarnedBadges({
+    masteredCount: masteredMufrodat.length,
+    meetingsCount: completedMeetings.length,
+    flashQuizDone: gameProfile.flashQuizDone || 0,
+    streakCount: st.count || 0,
+    gamesPlayed: gameProfile.gamesPlayed || 0,
+    coins: gameProfile.coins || 0
+  });
+}
+
 export function renderGamePosterSummary() {
   renderFeatureCounts();
   const hero = getHeroById(gameProfile.heroId);
   const rank = computeRankInfo(gameProfile.xp);
+  const badges = getCurrentBadgeSummary();
 
   if ($('poster-game-img')) $('poster-game-img').src = ASSET_PATHS.gamePoster;
   if ($('poster-game-rank')) {
@@ -255,13 +333,203 @@ export function renderGamePosterSummary() {
   }
   if ($('poster-game-coins')) $('poster-game-coins').textContent = String(gameProfile.coins || 0);
   if ($('poster-game-best')) $('poster-game-best').textContent = String(gameProfile.bestScore || 0);
+  if ($('poster-game-badges')) $('poster-game-badges').textContent = `${badges.unlockedCount}/${badges.totalCount}`;
+}
+
+export function renderMascotAndStreak() {
+  const st = refreshDailyStreak();
+  const labelEl = $('hero-streak-label');
+  if (labelEl) {
+    labelEl.textContent = `🔥 ${st.count} Hari`;
+  }
+  const greet = MASCOT_GREETINGS[state.mascotIdx % MASCOT_GREETINGS.length];
+  const bubble = $('mascot-bubble');
+  if (bubble && greet) {
+    bubble.innerHTML = `<span class="mascot-bubble-ar">${esc(ar(greet.ar))}</span><small>${esc(greet.id)}</small>`;
+  }
+}
+
+export function cycleMascotBubble() {
+  state.mascotIdx = (state.mascotIdx + 1) % MASCOT_GREETINGS.length;
+  renderMascotAndStreak();
+}
+
+export function interactWithMascot() {
+  const btn = $('qitthun-mascot-btn');
+  if (btn) {
+    btn.classList.remove('is-hopping');
+    void btn.offsetWidth;
+    btn.classList.add('is-hopping');
+  }
+  beep(880, 0.07, 0.06);
+  setTimeout(() => beep(1100, 0.08, 0.05), 85);
+  spawnHijaiyahBurst(btn);
+  cycleMascotBubble();
+  openDailyMissionModal();
+}
+
+export function speakWordOfTheDay() {
+  const word = pickWordOfTheDay(config.mufrodat, today());
+  if (word?.arab) speak(word.arab);
+}
+
+export function renderDailyMissionModal() {
+  const body = $('daily-mission-body');
+  const sub = $('mission-streak-sub');
+  if (!body) return;
+  const st = refreshDailyStreak();
+  const todayStr = today();
+  const claimedToday = st.claimedDate === todayStr;
+  const word = pickWordOfTheDay(config.mufrodat, todayStr);
+  const masteredCount = masteredMufrodat.length;
+  const meetingsCount = completedMeetings.length;
+
+  if (sub) {
+    sub.textContent = `Streak Belajar: 🔥 ${st.count} Hari Berturut-turut · ${gameProfile.coins || 0} Koin Desa`;
+  }
+
+  const badges = getCurrentBadgeSummary();
+
+  body.innerHTML = `
+    <div class="mission-wotd-card">
+      <div class="mission-wotd-top">
+        <span>Kata Arab Hari Ini (Kalimatul Yaum)</span>
+        <button type="button" class="spk" aria-label="Dengarkan kata hari ini" onclick="window.app.speakWordOfTheDay()">
+          <i class="fas fa-volume-high" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="mission-wotd-ar arabic" dir="rtl">${esc(ar(word.arab))}</div>
+      ${word.latin ? `<div class="mission-wotd-latin">${esc(word.latin)}</div>` : ''}
+      <div class="mission-wotd-id">${esc(word.text)}</div>
+      ${
+        word.example
+          ? `<div class="mission-wotd-ex">
+              <div class="arabic" dir="rtl">${esc(ar(word.example))}</div>
+              ${word.exampleMeaning ? `<small>${esc(word.exampleMeaning)}</small>` : ''}
+            </div>`
+          : ''
+      }
+    </div>
+
+    <div class="mission-list">
+      <div class="mission-row ${masteredCount > 0 ? 'is-done' : ''}">
+        <div>
+          <b>Tandai Mufrodat Hafal</b>
+          <small>${masteredCount} kosakata sudah ditandai hafal</small>
+        </div>
+        <button type="button" class="btn-soft-sm" onclick="window.app.closeModal('modal-daily-mission');window.app.switchView('mufrodat')">Buka Mufrodat</button>
+      </div>
+      <div class="mission-row ${meetingsCount > 0 ? 'is-done' : ''}">
+        <div>
+          <b>Pelajari Materi Ruang Kelas</b>
+          <small>${meetingsCount} pertemuan telah ditandai selesai</small>
+        </div>
+        <button type="button" class="btn-soft-sm" onclick="window.app.closeModal('modal-daily-mission');window.app.scrollToClasses()">Pilih Kelas</button>
+      </div>
+      <div class="mission-row ${(gameProfile.gamesPlayed || 0) > 0 ? 'is-done' : ''}">
+        <div>
+          <b>Jelajahi Desa Hikmah &amp; Duel</b>
+          <small>Skor Terbaik: ${gameProfile.bestScore || 0}</small>
+        </div>
+        <button type="button" class="btn-soft-sm" onclick="window.app.closeModal('modal-daily-mission');window.app.openGameArena(false)">Masuk Desa</button>
+      </div>
+    </div>
+
+    <div class="badges-section">
+      <div class="badges-head">
+        <span>🏅 Koleksi Lencana Santri</span>
+        <strong class="tabular-num">${badges.unlockedCount} / ${badges.totalCount} Terbuka</strong>
+      </div>
+      <div class="badges-grid">
+        ${badges.all
+          .map(
+            b => `<div class="badge-tile ${b.unlocked ? 'is-unlocked' : 'is-locked'}" title="${esc(b.desc)}">
+              <div class="badge-ico" aria-hidden="true">${b.icon}</div>
+              <div class="badge-ar arabic">${esc(ar(b.arab))}</div>
+              <div class="badge-title">${esc(b.title)}</div>
+              <small>${esc(b.desc)}</small>
+            </div>`
+          )
+          .join('')}
+      </div>
+    </div>
+
+    <div class="mission-claim-bar">
+      <button type="button" id="btn-claim-daily-bonus" class="btn" style="width:100%" ${claimedToday ? 'disabled' : ''} onclick="window.app.claimDailyBonus()">
+        <i class="fas ${claimedToday ? 'fa-circle-check' : 'fa-gift'}" aria-hidden="true"></i>
+        ${claimedToday ? 'Bonus Harian Hari Ini Sudah Diklaim' : 'Klaim Bonus Harian (+15 Koin & +20 XP)'}
+      </button>
+    </div>
+  `;
+}
+
+export function openDailyMissionModal() {
+  renderDailyMissionModal();
+  openModal('modal-daily-mission');
+}
+
+export function openGuideModal() {
+  const titleEl = $('guide-modal-title');
+  const body = $('guide-body');
+  if (titleEl) titleEl.textContent = `Panduan · ${config.title}`;
+  if (!body) return;
+  const contactLine = [String(config.schoolAddress || '').trim(), String(config.schoolContact || '').trim()].filter(Boolean).join(' · ');
+  body.innerHTML = `
+    <div class="guide-grid">
+      <article class="guide-card">
+        <div class="guide-card-head"><span>🏫</span><b>1. Ruang Kelas &amp; Cek Nilai NISN</b></div>
+        <p>Masuk ke Kelas 7, 8, atau 9 menggunakan kata kunci kelas dari guru pengampu (${esc(config.pengampu)}). Pelajari Alur Pertemuan, Kaidah, Hiwar ber-audio, dan cek rekap nilai dengan NISN.</p>
+      </article>
+      <article class="guide-card">
+        <div class="guide-card-head"><span>📖</span><b>2. Bank Mufrodat &amp; Kuis Kilat</b></div>
+        <p>Gunakan fitur suara Arab (kecepatan bisa diatur 0.6x–1.0x di Pengaturan), mode Kartu Hafalan, serta tantangan <b>Kuis Kilat 5 Soal</b> untuk mengumpulkan Koin Desa &amp; Lencana Santri.</p>
+      </article>
+      <article class="guide-card">
+        <div class="guide-card-head"><span>🏰</span><b>3. Desa Hikmah &amp; Piagam PNG</b></div>
+        <p>Belanja kostum/pet, berkebun, memancing, atau berduel di Desa Hikmah. Tuntaskan 100% pertemuan Bab atau raih KKM di Kuis untuk mengunduh <b>Piagam Penghargaan Belajar (PNG)</b>.</p>
+      </article>
+      <article class="guide-card">
+        <div class="guide-card-head"><span>🍳</span><b>4. Dapur Admin &amp; Paket Sekolah</b></div>
+        <p>Guru/Admin dapat mengubah identitas lembaga, logo sekolah, sandi kelas, bank mufrodat/soal, nilai sekelas + CSV, hingga mengunduh <b>Paket Sekolah Siap Pasang (.json)</b> di menu Cadangan.</p>
+      </article>
+    </div>
+    ${
+      contactLine || config.vendorNote
+        ? `<div class="guide-footer-note">
+            ${contactLine ? `<div><i class="fas fa-location-dot" aria-hidden="true"></i> ${esc(contactLine)}</div>` : ''}
+            ${config.vendorNote ? `<div><i class="fas fa-shield-halved" aria-hidden="true"></i> ${esc(config.vendorNote)}</div>` : ''}
+          </div>`
+        : ''
+    }
+    <div style="display:flex;justify-content:flex-end;margin-top:14px">
+      <button type="button" class="btn" onclick="window.app.closeModal('modal-guide')">Mengerti, Tutup Panduan</button>
+    </div>
+  `;
+  openModal('modal-guide');
+}
+
+export function claimDailyBonus() {
+  const res = claimDailyBonusState();
+  if (!res.ok) {
+    toast('Bonus hari ini sudah kamu klaim. Kembali lagi besok ya!', '');
+    renderDailyMissionModal();
+    return;
+  }
+  confetti();
+  fanfare();
+  toast(`MasyaAllah! +${res.rewardCoins} Koin Desa & +${res.rewardXp} XP diklaim!`, 'ok');
+  renderMascotAndStreak();
+  renderGamePosterSummary();
+  renderDailyMissionModal();
 }
 
 export function renderDashboardAll() {
   applyBranding();
   renderWelcomePhrase(false);
+  renderMascotAndStreak();
   renderMahf(false);
   renderBannerCarousel();
   renderGamePosterSummary();
 }
+
 

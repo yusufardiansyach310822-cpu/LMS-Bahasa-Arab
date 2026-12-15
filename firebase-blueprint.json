@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Global configuration, branding, curriculum chapters, mufrodat, quiz bank, videos, and banners for the Arabic LMS.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "pengampu": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "maxLength": 160 },
+        "photo": { "type": "string", "maxLength": 1000 },
+        "schoolLogo": { "type": "string", "maxLength": 200000 },
+        "schoolAddress": { "type": "string", "maxLength": 240 },
+        "schoolContact": { "type": "string", "maxLength": 200 },
+        "defaultTheme": { "type": "string", "enum": ["sky", "emerald", "gold"] },
+        "vendorNote": { "type": "string", "maxLength": 240 },
+        "about": { "type": "string", "maxLength": 1000 },
+        "passHint": { "type": "string", "maxLength": 200 },
+        "classDesc": { "type": "object" },
+        "announcements": { "type": "object" },
+        "classPass": { "type": "object" },
+        "spinner": { "type": "object" },
+        "videos": { "type": "array" },
+        "banners": { "type": "array" },
+        "mufrodat": { "type": "array" },
+        "bab": { "type": "object" },
+        "quizBank": { "type": "array" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "pengampu", "classDesc", "announcements", "classPass", "spinner", "videos", "banners", "mufrodat", "bab", "quizBank", "updatedBy", "updatedAt"]
+    },
+    "StudentRecord": {
+      "title": "StudentRecord",
+      "description": "Registered student profile and score history keyed by sanitized NISN.",
+      "type": "object",
+      "properties": {
+        "nisn": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "cls": { "type": "string", "enum": ["7", "8", "9"] },
+        "nilai": { "type": "array" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nisn", "name", "cls", "nilai", "updatedBy", "updatedAt"]
+    },
+    "AccessGrant": {
+      "title": "AccessGrant",
+      "description": "Owner-managed Gmail allowlist granting licensed client or co-owner access to the LMS.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 5, "maxLength": 120, "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["licensed", "owner"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "note": { "type": "string", "maxLength": 200 },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "status", "note", "addedBy", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Google user profile record isolated per UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "photoURL", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/site/{docId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Primary LMS configuration document (/site/config). Readable by verified signed-in users; writable only by owner and active licensed accounts."
+    },
+    "/siswa/{nisn}": {
+      "schema": { "$ref": "#/entities/StudentRecord" },
+      "description": "Student PII and assessment records. Restricted to owner and active licensed accounts."
+    },
+    "/access_grants/{grantId}": {
+      "schema": { "$ref": "#/entities/AccessGrant" },
+      "description": "Gmail allowlist keyed by normalized email ID. Owners manage all grants; signed-in users can read only their own grant doc."
+    },
+    "/user_profiles/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Signed-in Google account profiles, readable by the account owner or super-owner."
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import {
   ASSET_PATHS,
   CLASS_THEME,
+  buildCertificateData,
   esc,
   evaluateStudentPerformance,
   getClassProgressStats,
@@ -20,6 +21,7 @@ import {
   closeModal,
   commitGameRun,
   completedMeetings,
+  confetti,
   config,
   fanfare,
   isMeetingCompleted,
@@ -29,6 +31,7 @@ import {
   speak,
   state,
   toast,
+  today,
   toggleMasteredMufrodat,
   toggleMeetingCompleted
 } from './state.js';
@@ -179,6 +182,45 @@ export function selectBab(i) {
   renderClassroom();
 }
 
+const celebrationState = {
+  cls: '7',
+  babNo: '1',
+  babTitle: '',
+  avgScore: null
+};
+
+const certState = {
+  cls: '7',
+  babTitle: '',
+  nisn: '',
+  avgScore: null
+};
+
+function triggerBabCelebration({ cls, babNo, babTitle, avgScore = null, reason = 'bab' }) {
+  celebrationState.cls = String(cls || '7');
+  celebrationState.babNo = String(babNo || '1');
+  celebrationState.babTitle = String(babTitle || `Bab ${celebrationState.babNo} Kelas ${celebrationState.cls}`);
+  celebrationState.avgScore = avgScore;
+
+  const titleEl = $('celeb-title');
+  const msgEl = $('celeb-msg');
+  if (titleEl) {
+    titleEl.textContent =
+      reason === 'quiz'
+        ? `Mumtaz! Kuis Kelas ${celebrationState.cls} Tuntas`
+        : `Alhamdulillah, Bab ${celebrationState.babNo} Tuntas!`;
+  }
+  if (msgEl) {
+    msgEl.textContent =
+      reason === 'quiz'
+        ? `Skor kuis kamu ${avgScore}/100 pada ${celebrationState.babTitle}. Kamu berhak mengunduh Piagam Penghargaan!`
+        : `Seluruh pertemuan pada "${celebrationState.babTitle}" (Kelas ${celebrationState.cls}) telah selesai kamu pelajari!`;
+  }
+  confetti();
+  fanfare();
+  openModal('modal-bab-celebration');
+}
+
 export function toggleClassroomMeetingDone(babNo, mtgNo) {
   const c = state.activeClass;
   if (!c) return;
@@ -187,6 +229,18 @@ export function toggleClassroomMeetingDone(babNo, mtgNo) {
   if (nowDone) {
     beep(880, 0.08, 0.06);
     toast(`Pertemuan ${mtgNo} ditandai selesai dipelajari!`, 'ok');
+    const babs = getBabs(c);
+    const stats = getClassProgressStats(babs, c, completedMeetings);
+    const babObj = babs.find(b => String(b.no) === String(babNo));
+    const babProg = stats.byBab[String(babNo)];
+    if (babProg && babProg.total > 0 && babProg.completed === babProg.total) {
+      triggerBabCelebration({
+        cls: c,
+        babNo,
+        babTitle: `Bab ${babNo} · ${babObj?.judul || 'Materi Pokok'}`,
+        reason: 'bab'
+      });
+    }
   } else {
     toast(`Status Pertemuan ${mtgNo} dikembalikan.`);
   }
@@ -507,6 +561,17 @@ export function nextClassroomQuizQuestion() {
     });
     crQuizState.rewardAwarded = { scorePct, earnedCoins, earnedXp };
     fanfare();
+    if (scorePct >= 75) {
+      const babs = getBabs(crQuizState.cls);
+      const activeBab = babs.find(b => String(b.no) === String(crQuizState.babNo)) || babs[0];
+      triggerBabCelebration({
+        cls: crQuizState.cls,
+        babNo: activeBab?.no || crQuizState.babNo || '1',
+        babTitle: activeBab ? `Bab ${activeBab.no} · ${activeBab.judul}` : `Materi Kelas ${crQuizState.cls}`,
+        avgScore: scorePct,
+        reason: 'quiz'
+      });
+    }
   }
   renderClassroomQuizTab();
 }
@@ -543,6 +608,7 @@ export function renderClassroomQuizTab() {
     const rw = crQuizState.rewardAwarded || { scorePct: 0, earnedCoins: 0, earnedXp: 0 };
     const total = crQuizState.questions.length || 5;
     const passed = rw.scorePct >= 75;
+    const babTitle = b ? `Bab ${b.no} · ${b.judul}` : `Materi Kelas ${c}`;
     container.innerHTML = `<div class="card cr-quiz-done">
       <div class="cr-eval-badge ${passed ? 'is-pass' : 'is-warn'}">
         <i class="fas ${passed ? 'fa-award' : 'fa-book-reader'}" aria-hidden="true"></i>
@@ -554,6 +620,15 @@ export function renderClassroomQuizTab() {
         <button type="button" class="btn" style="background:var(--cp)" onclick="window.app.startClassroomQuiz()">
           <i class="fas fa-rotate-right" aria-hidden="true"></i> Coba Soal Lain
         </button>
+        ${
+          passed
+            ? `<button type="button" class="btn-soft-sm" onclick="window.app.openCertificateModal({cls:'${esc(c)}',babTitle:'${esc(
+                babTitle.replace(/'/g, "\\'")
+              )}',avgScore:${rw.scorePct}})">
+                <i class="fas fa-award" aria-hidden="true"></i> Unduh Piagam
+              </button>`
+            : ''
+        }
         <button type="button" class="btn-soft-sm" onclick="window.app.launchClassroomGame()">
           <i class="fas fa-gamepad" aria-hidden="true"></i> Main di Desa Hikmah
         </button>
@@ -640,6 +715,8 @@ export function renderClassroomProgressSummary() {
         babs
           .map(b => {
             const st = progress.byBab[String(b.no)] || { completed: 0, total: 0, pct: 0 };
+            const isBabDone = st.total > 0 && st.pct === 100;
+            const babTitle = `Bab ${b.no} · ${b.judul}`;
             return `<div class="cr-prog-row">
               <div>
                 <b>Bab ${esc(b.no)} · ${esc(b.judul)}</b>
@@ -648,6 +725,15 @@ export function renderClassroomProgressSummary() {
               <div class="cr-prog-mini-wrap">
                 <div class="cr-prog-mini-track"><div style="width:${st.pct}%"></div></div>
                 <span class="tabular-num">${st.pct}%</span>
+                ${
+                  isBabDone
+                    ? `<button type="button" class="btn-soft-sm" onclick="window.app.openCertificateModal({cls:'${esc(c)}',babTitle:'${esc(
+                        babTitle.replace(/'/g, "\\'")
+                      )}'})">
+                        <i class="fas fa-award" aria-hidden="true"></i> Piagam
+                      </button>`
+                    : ''
+                }
               </div>
             </div>`;
           })
@@ -686,6 +772,10 @@ export async function checkStudentScore() {
               ? 'fa-book-open'
               : 'fa-clock';
 
+      const babs = getBabs(state.activeClass);
+      const activeBab = babs[state.activeBab] || babs[0];
+      const babLabel = activeBab ? `Bab ${activeBab.no} · ${activeBab.judul}` : `Pembelajaran Kelas ${st.cls}`;
+
       res.innerHTML = `<div class="scorebox">
         <div class="cr-eval-head">
           <div>
@@ -717,6 +807,19 @@ export async function checkStudentScore() {
         }
         <p class="cr-eval-msg">${esc(evalInfo.summaryMessage)}</p>
         ${
+          evalInfo.passed
+            ? `<div style="margin:10px 0 12px">
+                <button type="button" class="btn" style="background:var(--cp)" onclick="window.app.openCertificateModal({studentName:'${esc(
+                  String(st.name || '').replace(/'/g, "\\'")
+                )}',nisn:'${esc(st.nisn)}',cls:'${esc(st.cls)}',babTitle:'${esc(
+                  babLabel.replace(/'/g, "\\'")
+                )}',avgScore:${evalInfo.avg.toFixed(1)}})">
+                  <i class="fas fa-award" aria-hidden="true"></i> Unduh Piagam Ketuntasan (PNG)
+                </button>
+              </div>`
+            : ''
+        }
+        ${
           items.length
             ? items
                 .slice()
@@ -740,3 +843,322 @@ export async function checkStudentScore() {
     res.innerHTML = '<div class="empty" style="color:#dc2626">Gagal mengambil data. Coba lagi nanti.</div>';
   }
 }
+
+/* ===================== PIAGAM / SERTIFIKAT KETUNTASAN (PNG) ===================== */
+function drawCertificateSeal(ctx, x, y, r) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#fef3c7';
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI) / 8;
+    const rad = i % 2 === 0 ? r : r * 0.86;
+    const px = Math.cos(a) * rad;
+    const py = Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#d97706';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+  ctx.fillStyle = '#0f294a';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#fbbf24';
+  ctx.stroke();
+
+  ctx.fillStyle = '#fde68a';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 26px "Amiri", serif';
+  ctx.fillText('ممتاز', 0, -4);
+  ctx.font = 'bold 11px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('TUNTAS', 0, 22);
+  ctx.restore();
+}
+
+function paintCertificateCanvas(certData, logoImg = null) {
+  const canvas = $('cert-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // Background parchment gradient
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#fffdf7');
+  bg.addColorStop(0.5, '#fefcf3');
+  bg.addColorStop(1, '#fdf6e2');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle corner radial accents
+  const rad1 = ctx.createRadialGradient(0, 0, 10, 0, 0, 420);
+  rad1.addColorStop(0, 'rgba(14, 165, 233, 0.10)');
+  rad1.addColorStop(1, 'rgba(14, 165, 233, 0)');
+  ctx.fillStyle = rad1;
+  ctx.fillRect(0, 0, 460, 460);
+
+  const rad2 = ctx.createRadialGradient(W, H, 10, W, H, 420);
+  rad2.addColorStop(0, 'rgba(217, 119, 6, 0.12)');
+  rad2.addColorStop(1, 'rgba(217, 119, 6, 0)');
+  ctx.fillStyle = rad2;
+  ctx.fillRect(W - 460, H - 460, 460, 460);
+
+  // Outer & Inner Andalusian Borders
+  ctx.strokeStyle = '#0f294a';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(28, 28, W - 56, H - 56);
+
+  ctx.strokeStyle = '#d97706';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(48, 48, W - 96, H - 96);
+
+  ctx.strokeStyle = 'rgba(217, 119, 6, 0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(60, 60, W - 120, H - 120);
+
+  // Corner diamonds
+  [
+    [48, 48],
+    [W - 48, 48],
+    [48, H - 48],
+    [W - 48, H - 48]
+  ].forEach(([cx, cy]) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#fbbf24';
+    ctx.strokeStyle = '#0f294a';
+    ctx.lineWidth = 3;
+    ctx.fillRect(-11, -11, 22, 22);
+    ctx.strokeRect(-11, -11, 22, 22);
+    ctx.restore();
+  });
+
+  // Top School Emblem / Logo
+  if (logoImg) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(W / 2, 134, 44, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(logoImg, W / 2 - 44, 90, 88, 88);
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(W / 2, 134, 46, 0, Math.PI * 2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#d97706';
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(W / 2, 134, 40, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f294a';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#fbbf24';
+    ctx.stroke();
+    ctx.fillStyle = '#fde68a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 34px "Amiri", serif';
+    ctx.fillText('ع', W / 2, 136);
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+
+  // School Name
+  ctx.fillStyle = '#0f294a';
+  ctx.font = '800 22px "Outfit", "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(certData.schoolTitle.toUpperCase(), W / 2, 214);
+
+  // Arabic Title
+  ctx.fillStyle = '#b45309';
+  ctx.font = '700 54px "Amiri", serif';
+  ctx.fillText('شَهَادَةُ التَّقْدِيرِ', W / 2, 286);
+
+  // Indonesian Title
+  ctx.fillStyle = '#0f294a';
+  ctx.font = '800 38px "Outfit", sans-serif';
+  ctx.fillText('PIAGAM PENGHARGAAN BELAJAR', W / 2, 340);
+
+  // Divider line
+  ctx.strokeStyle = '#d97706';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 180, 362);
+  ctx.lineTo(W / 2 + 180, 362);
+  ctx.stroke();
+
+  // Given to
+  ctx.fillStyle = '#475569';
+  ctx.font = '600 21px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Diberikan dengan bangga kepada santri:', W / 2, 412);
+
+  // Student Name
+  ctx.fillStyle = '#0f294a';
+  ctx.font = '800 52px "Outfit", "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(certData.studentName, W / 2, 484);
+
+  // Underline for name
+  const nameWidth = Math.min(760, Math.max(360, ctx.measureText(certData.studentName).width + 80));
+  ctx.strokeStyle = 'rgba(15, 41, 74, 0.25)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - nameWidth / 2, 502);
+  ctx.lineTo(W / 2 + nameWidth / 2, 502);
+  ctx.stroke();
+
+  if (certData.nisn) {
+    ctx.fillStyle = '#64748b';
+    ctx.font = '700 18px "JetBrains Mono", monospace';
+    ctx.fillText(`NISN ${certData.nisn} · Kelas ${certData.cls}`, W / 2, 536);
+  } else {
+    ctx.fillStyle = '#64748b';
+    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`Santri Bahasa Arab · Kelas ${certData.cls}`, W / 2, 536);
+  }
+
+  // Achievement Description
+  ctx.fillStyle = '#1e293b';
+  ctx.font = '600 23px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(certData.scoreText, W / 2, 596);
+
+  ctx.fillStyle = '#0369a1';
+  ctx.font = '800 28px "Outfit", "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(certData.babTitle, W / 2, 642);
+
+  // Arabic Dua
+  ctx.fillStyle = '#92400e';
+  ctx.font = '700 28px "Amiri", serif';
+  ctx.fillText('بَارَكَ اللَّهُ فِيكُمْ وَنَفَعَ بِعِلْمِكُمْ', W / 2, 704);
+
+  // Seal on bottom left
+  drawCertificateSeal(ctx, 220, 818, 66);
+
+  // Date & Signature on bottom right
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#475569';
+  ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(`Diterbitkan pada ${certData.dateStr}`, W - 260, 760);
+  ctx.fillText('Guru Pengampu Bahasa Arab', W - 260, 788);
+
+  ctx.strokeStyle = '#0f294a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(W - 390, 868);
+  ctx.lineTo(W - 130, 868);
+  ctx.stroke();
+
+  ctx.fillStyle = '#0f294a';
+  ctx.font = '800 22px "Outfit", "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(certData.teacherName, W - 260, 898);
+
+  const footerContact = [String(config.schoolAddress || '').trim(), String(config.schoolContact || '').trim()].filter(Boolean).join(' · ');
+  if (footerContact) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(footerContact, W / 2, H - 72);
+  }
+}
+
+export function renderCertificateCanvas(certData, allowLogo = true) {
+  paintCertificateCanvas(certData, null);
+  const logoSrc = safeUrl(config.schoolLogo) || ASSET_PATHS.emblem;
+  if (!allowLogo || !logoSrc) return;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    paintCertificateCanvas(certData, img);
+  };
+  img.onerror = () => {
+    paintCertificateCanvas(certData, null);
+  };
+  img.src = logoSrc;
+}
+
+export function updateCertificatePreview() {
+  const nameInput = $('cert-student-name');
+  const data = buildCertificateData({
+    studentName: nameInput ? nameInput.value : '',
+    nisn: certState.nisn,
+    cls: certState.cls,
+    babTitle: certState.babTitle,
+    schoolTitle: config.title,
+    teacherName: config.pengampu,
+    avgScore: certState.avgScore,
+    dateStr: today()
+  });
+  renderCertificateCanvas(data, true);
+}
+
+export function openCertificateModal(opts = {}) {
+  const c = opts.cls || state.activeClass || '7';
+  const babs = getBabs(c);
+  const b = babs[state.activeBab] || babs[0];
+  certState.cls = String(c);
+  certState.babTitle = opts.babTitle || (b ? `Bab ${b.no} · ${b.judul}` : `Pembelajaran Kelas ${c}`);
+  certState.nisn = opts.nisn || '';
+  certState.avgScore = opts.avgScore ?? null;
+
+  const nameInput = $('cert-student-name');
+  if (nameInput) {
+    nameInput.value = String(opts.studentName || '').trim();
+  }
+  openModal('modal-certificate');
+  updateCertificatePreview();
+}
+
+export function openCertificateFromCelebration() {
+  closeModal('modal-bab-celebration');
+  openCertificateModal({
+    cls: celebrationState.cls,
+    babTitle: celebrationState.babTitle,
+    avgScore: celebrationState.avgScore
+  });
+}
+
+export function downloadCertificatePng() {
+  const canvas = $('cert-canvas');
+  if (!canvas) return;
+  const nameInput = $('cert-student-name');
+  const certData = buildCertificateData({
+    studentName: nameInput ? nameInput.value : '',
+    nisn: certState.nisn,
+    cls: certState.cls,
+    babTitle: certState.babTitle,
+    schoolTitle: config.title,
+    teacherName: config.pengampu,
+    avgScore: certState.avgScore,
+    dateStr: today()
+  });
+
+  let dataUrl = '';
+  try {
+    dataUrl = canvas.toDataURL('image/png');
+  } catch {
+    paintCertificateCanvas(certData, null);
+    dataUrl = canvas.toDataURL('image/png');
+  }
+
+  const slug = certData.studentName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'santri';
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = `piagam-${slug}-kelas-${certData.cls}.png`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  toast('Piagam PNG berhasil diunduh!', 'ok');
+}
+

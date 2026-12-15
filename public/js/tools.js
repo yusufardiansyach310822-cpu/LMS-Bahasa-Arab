@@ -2,6 +2,7 @@ import {
   DEFAULT_CONFIG,
   VIDEO_CATEGORIES,
   buildGameQuestion,
+  buildMufrodatQuestion,
   computeWheelTarget,
   esc,
   filterMufrodatItems,
@@ -25,6 +26,8 @@ import {
   fanfare,
   isMufrodatMastered,
   masteredMufrodat,
+  openModal,
+  sessionState,
   speak,
   state,
   toast,
@@ -32,7 +35,7 @@ import {
 } from './state.js';
 import { getBabs } from './classroom.js';
 import { renderGamePosterSummary } from './dashboard.js';
-import { openAdminTab, tryOpenAdmin } from './admin.js';
+import { openAdmin, openAdminTab, tryOpenAdmin } from './admin.js';
 
 /* ===================== BANK MUFRODAT TERPUSAT ===================== */
 export function babNumsFor(c) {
@@ -353,6 +356,157 @@ export function speakExampleIdx(i) {
   if (currentMufrodatList[i]?.example) speak(currentMufrodatList[i].example);
 }
 
+/* ===================== KUIS KILAT MUFRODAT (5 SOAL) ===================== */
+let flashQuizState = null;
+
+export function openFlashQuizModal() {
+  const sourcePool = currentMufrodatList.length
+    ? currentMufrodatList
+    : Array.isArray(config.mufrodat) && config.mufrodat.length
+      ? config.mufrodat
+      : DEFAULT_CONFIG.mufrodat;
+
+  const recentArabs = [];
+  const questions = [];
+  for (let i = 0; i < 5; i++) {
+    const q = buildMufrodatQuestion(sourcePool, 'all', recentArabs);
+    if (q?.target?.arab) recentArabs.push(q.target.arab);
+    questions.push(q);
+  }
+  flashQuizState = {
+    questions,
+    idx: 0,
+    score: 0,
+    selectedOpt: null,
+    done: false
+  };
+  const sub = $('flashq-subtitle');
+  if (sub) {
+    const clsLbl = state.mfCls === 'all' ? 'Semua Kelas' : `Kelas ${state.mfCls}`;
+    sub.textContent = `5 Soal Cepat (${clsLbl}) · Hadiah +10 Koin Desa & +15 XP`;
+  }
+  renderFlashQuizModal();
+  openModal('modal-flash-quiz');
+}
+
+export function speakFlashQuizWord() {
+  const q = flashQuizState?.questions?.[flashQuizState.idx];
+  if (q?.target?.arab) speak(q.target.arab);
+}
+
+export function answerFlashQuiz(optIdx) {
+  if (!flashQuizState || flashQuizState.done || flashQuizState.selectedOpt !== null) return;
+  const q = flashQuizState.questions[flashQuizState.idx];
+  if (!q) return;
+  flashQuizState.selectedOpt = optIdx;
+  if (optIdx === q.correctIndex) {
+    flashQuizState.score += 1;
+    beep(920, 0.08, 0.06);
+  } else {
+    beep(280, 0.1, 0.05);
+  }
+  renderFlashQuizModal();
+}
+
+export function nextFlashQuizQuestion() {
+  if (!flashQuizState) return;
+  if (flashQuizState.idx + 1 < flashQuizState.questions.length) {
+    flashQuizState.idx += 1;
+    flashQuizState.selectedOpt = null;
+    renderFlashQuizModal();
+    return;
+  }
+  flashQuizState.done = true;
+  commitGameRun({
+    earnedCoins: 10,
+    earnedXp: 15,
+    score: flashQuizState.score * 20,
+    correctCount: flashQuizState.score,
+    flashQuizCompleted: true
+  });
+  renderGamePosterSummary();
+  confetti();
+  fanfare();
+  toast('Hebat! +10 Koin Desa & +15 XP dari Kuis Kilat!', 'ok');
+  renderFlashQuizModal();
+}
+
+function renderFlashQuizModal() {
+  const body = $('flash-quiz-body');
+  if (!body || !flashQuizState) return;
+
+  if (flashQuizState.done) {
+    const total = flashQuizState.questions.length;
+    const pct = Math.round((flashQuizState.score / Math.max(1, total)) * 100);
+    body.innerHTML = `
+      <div class="flashq-done">
+        <div style="font-size:44px;line-height:1" aria-hidden="true">${pct >= 80 ? '🏆' : '🌟'}</div>
+        <div class="flashq-score tabular-num">${flashQuizState.score} / ${total} Benar (${pct}%)</div>
+        <p>MasyaAllah! Kamu meraih <b>+10 Koin Desa</b> dan <b>+15 XP</b> untuk progres santri.</p>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px">
+          <button type="button" class="btn" onclick="window.app.openFlashQuizModal()">
+            <i class="fas fa-rotate-right" aria-hidden="true"></i> Main Kuis Kilat Lagi
+          </button>
+          <button type="button" class="btn-back" onclick="window.app.closeModal('modal-flash-quiz')">Tutup</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const q = flashQuizState.questions[flashQuizState.idx];
+  const answered = flashQuizState.selectedOpt !== null;
+  const total = flashQuizState.questions.length;
+  const letters = ['A', 'B', 'C', 'D'];
+  const pct = Math.round(((flashQuizState.idx + (answered ? 1 : 0)) / total) * 100);
+
+  body.innerHTML = `
+    <div class="flashq-meta-row">
+      <span>Soal <strong class="tabular-num">${flashQuizState.idx + 1} / ${total}</strong></span>
+      <span>Skor Benar: <strong class="tabular-num">${flashQuizState.score}</strong></span>
+    </div>
+    <div class="cr-quiz-bar" style="margin-bottom:14px"><div style="width:${pct}%"></div></div>
+    <div class="flashq-word-box">
+      <div class="flashq-ar arabic" dir="rtl">${esc(ar(q.target.arab))}</div>
+      <button type="button" class="spk" aria-label="Dengarkan lafal Arab" onclick="window.app.speakFlashQuizWord()">
+        <i class="fas fa-volume-high" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="flashq-prompt">Pilih arti kata Bahasa Arab di atas:</div>
+    <div class="bioskop-quiz-opts">
+      ${q.options
+        .map((opt, idx) => {
+          let cls = 'bioskop-q-opt';
+          if (answered) {
+            if (idx === q.correctIndex) cls += ' is-correct';
+            else if (idx === flashQuizState.selectedOpt) cls += ' is-wrong';
+          }
+          return `<button type="button" class="${cls}" ${answered ? 'disabled' : ''} onclick="window.app.answerFlashQuiz(${idx})">
+            <span class="cr-opt-key">${letters[idx]}</span>
+            <span>${esc(opt.text)}</span>
+          </button>`;
+        })
+        .join('')}
+    </div>
+    ${
+      answered
+        ? `<div class="cr-quiz-foot">
+            <span class="cr-quiz-feedback ${flashQuizState.selectedOpt === q.correctIndex ? 'ok' : 'err'}">
+              ${
+                flashQuizState.selectedOpt === q.correctIndex
+                  ? '<i class="fas fa-circle-check" aria-hidden="true"></i> Tepat sekali!'
+                  : `<i class="fas fa-circle-info" aria-hidden="true"></i> Jawaban benar: ${esc(q.options[q.correctIndex]?.text || '')}`
+              }
+            </span>
+            <button type="button" class="btn" onclick="window.app.nextFlashQuizQuestion()">
+              ${flashQuizState.idx + 1 < total ? 'Soal Berikutnya →' : 'Lihat Hasil'}
+            </button>
+          </div>`
+        : ''
+    }
+  `;
+}
+
 /* ===================== BIOSKOP MINI BAHASA ARAB ===================== */
 let bioskopCategory = 'Semua';
 let bioskopCls = 'all';
@@ -378,9 +532,8 @@ export function speakBioskopWord(arab) {
 }
 
 export function openBioskopAdmin() {
-  if (authState.isAdmin) {
-    const modal = $('modal-admin');
-    if (modal) modal.classList.add('open');
+  if (sessionState.perms?.canOpenAdmin) {
+    openAdmin();
     openAdminTab('bioskop');
   } else {
     tryOpenAdmin();

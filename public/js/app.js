@@ -1,31 +1,43 @@
-import { mergeConfig } from './logic.js';
+import { esc, mergeConfig, safeUrl } from './logic.js';
 import {
   $,
   DB,
   USE_FB,
   closeModal,
+  config,
+  fb,
   initFirebase,
   openModal,
   prefs,
   resetPrefsState,
   resolveConfirm,
+  sessionState,
   setConfig,
   setRefreshCallback,
+  signInWithGoogle,
+  signOutGoogle,
   state,
+  syncDefaultThemeFromConfig,
+  syncUserSession,
   toast,
   updatePrefState
 } from './state.js';
 import {
+  claimDailyBonus,
+  goToBanner,
+  interactWithMascot,
   nextBanner,
   nextMahfuzhat,
   nextWelcomePhrase,
   openBannerLightbox,
+  openDailyMissionModal,
+  openGuideModal,
   prevBanner,
-  goToBanner,
   renderDashboardAll,
   renderGamePosterSummary,
   renderMahf,
-  renderWelcomePhrase
+  renderWelcomePhrase,
+  speakWordOfTheDay
 } from './dashboard.js';
 import {
   mountGameArena,
@@ -56,8 +68,11 @@ import {
 import {
   answerClassroomQuiz,
   checkStudentScore,
+  downloadCertificatePng,
   launchClassroomGame,
   nextClassroomQuizQuestion,
+  openCertificateFromCelebration,
+  openCertificateModal,
   openClassPasswordModal,
   openClassroomView,
   openFullMufrodatForClass,
@@ -71,9 +86,11 @@ import {
   startClassroomQuiz,
   toggleClassroomMeetingDone,
   toggleClassroomMufrodatMaster,
+  updateCertificatePreview,
   verifyClassPassword
 } from './classroom.js';
 import {
+  answerFlashQuiz,
   answerSpinnerChallenge,
   answerVideoQuiz,
   closeBioskopTheater,
@@ -84,9 +101,11 @@ import {
   flipFlashcard,
   loadSpinnerChallenge,
   loadSpinnerSource,
+  nextFlashQuizQuestion,
   nextFlashcard,
   openBioskopAdmin,
   openBioskopTheater,
+  openFlashQuizModal,
   prevFlashcard,
   renderBioskop,
   renderMufrodat,
@@ -97,6 +116,7 @@ import {
   setSpinnerMode,
   speakBioskopWord,
   speakExampleIdx,
+  speakFlashQuizWord,
   speakIdx,
   speakSpinnerChallenge,
   spinWheel,
@@ -115,13 +135,17 @@ import {
   addQuizSoal,
   addVideo,
   adminLogout,
+  applyCleanStarterTemplate,
   bulkMufrodat,
   bulkQuizSoal,
   bulkStudents,
   cancelEditMufrodat,
   cancelEditQuizSoal,
+  clearAccessGrantForm,
+  clearSchoolLogo,
   clearStudentForm,
   closeAdmin,
+  delAccessGrant,
   delAdminBanner,
   delBab,
   delMtg,
@@ -131,21 +155,27 @@ import {
   delStudent,
   delVideo,
   downloadGradesCsv,
+  downloadWhiteLabelPackage,
+  editAccessGrant,
   editBannerFromAdmin,
   editMufrodat,
   editQuizSoal,
   editStudent,
   exportAdminBackup,
+  handleSchoolLogoUpload,
   importAdminBackup,
   moveAdminBanner,
   openAdminTab,
   openStudioFromAdmin,
   previewClassroomFromAdmin,
+  quickGrantGmail,
   renderEvaluasi,
   renderNilai,
   renderStudentTable,
   resetConfig,
   resetLocalAdminPass,
+  restoreDemoTemplate,
+  saveAccessGrantForm,
   saveAnn,
   saveBranding,
   saveBulkGrades,
@@ -166,6 +196,8 @@ import {
   setAdminQCls,
   setAdminQQuery,
   setAdminSFilter,
+  toggleAccessGrantStatus,
+  toggleAdminDrawer,
   tryOpenAdmin,
   verifyAdminLogin,
   jSet,
@@ -184,6 +216,10 @@ export function applyPrefs() {
   if ($('set-scale')) $('set-scale').value = prefs.scale;
   if ($('set-scale-val')) $('set-scale-val').textContent = Math.round(prefs.scale * 100) + '%';
   document.querySelectorAll('.th').forEach(b => b.classList.toggle('on', b.dataset.t === prefs.theme));
+  const curRate = Number(prefs.speechRate) || 0.8;
+  document.querySelectorAll('.speed-btn').forEach(b => {
+    b.classList.toggle('on', Math.abs(Number(b.dataset.rate) - curRate) < 0.05);
+  });
   renderWelcomePhrase(false);
   renderMahf(false);
   renderGamePosterSummary();
@@ -193,6 +229,12 @@ export function applyPrefs() {
 
 export function setPref(k, v) {
   updatePrefState(k, v);
+  applyPrefs();
+}
+
+export function setSpeechRate(rate) {
+  const safeRate = Number(rate);
+  updatePrefState('speechRate', safeRate >= 0.5 && safeRate <= 1.5 ? safeRate : 0.8);
   applyPrefs();
 }
 
@@ -265,6 +307,8 @@ export function toggleMobileMenu() {
 }
 
 function refreshPublic() {
+  syncDefaultThemeFromConfig(config.defaultTheme, true);
+  applyPrefs();
   renderDashboardAll();
   if (!$('view-classroom').classList.contains('hidden')) renderClassroom();
   if (!$('view-mufrodat').classList.contains('hidden')) renderMufrodat(state.mfCls);
@@ -284,6 +328,134 @@ setAdminCallbacks({
   }
 });
 
+function renderAuthGate() {
+  const gate = $('auth-gate');
+  const loadEl = $('auth-gate-loading');
+  const actEl = $('auth-gate-actions');
+  const msgEl = $('auth-gate-msg');
+  if (!gate) return;
+
+  const isAllowedIn = Boolean(sessionState.authReady && sessionState.user && sessionState.user.emailVerified);
+  gate.classList.toggle('hidden', isAllowedIn);
+  document.body.classList.toggle('auth-locked', !isAllowedIn);
+
+  if (loadEl) loadEl.classList.toggle('hidden', sessionState.authReady);
+  if (actEl) actEl.classList.toggle('hidden', !sessionState.authReady);
+
+  if (msgEl) {
+    const errText = sessionState.authError || '';
+    msgEl.textContent = errText;
+    msgEl.classList.toggle('hidden', !errText);
+  }
+}
+
+function renderAvatarChipHtml(user, size = 30) {
+  const safePhoto = safeUrl(user?.photoURL || '');
+  const ini = String(user?.displayName || user?.email || 'G').trim().slice(0, 1).toUpperCase();
+  return safePhoto
+    ? `<img src="${esc(safePhoto)}" alt="${esc(user?.displayName || 'Profil')}" referrerpolicy="no-referrer" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;display:block">`
+    : `<span>${esc(ini)}</span>`;
+}
+
+function syncAccountUi() {
+  const chip = $('btn-account-chip');
+  const user = sessionState.user;
+  const perms = sessionState.perms;
+
+  if (chip) {
+    chip.classList.toggle('hidden', !user);
+    chip.dataset.role = perms.role;
+    if (user) {
+      if ($('acc-chip-ava')) $('acc-chip-ava').innerHTML = renderAvatarChipHtml(user, 28);
+      if ($('acc-chip-name')) $('acc-chip-name').textContent = user.displayName || user.email;
+      if ($('acc-chip-role')) $('acc-chip-role').textContent = perms.roleBadgeShort;
+    }
+  }
+
+  const footerRoleTxt = $('footer-role-txt');
+  if (footerRoleTxt) {
+    footerRoleTxt.textContent = user ? `${perms.roleBadgeShort}` : 'Akun Google';
+  }
+
+  const footerAdminBtn = $('footer-admin-btn');
+  if (footerAdminBtn) {
+    footerAdminBtn.innerHTML = perms.canOpenAdmin
+      ? '<i class="fas fa-sliders" aria-hidden="true"></i> Dapur Admin'
+      : '<i class="fas fa-lock" aria-hidden="true"></i> Mode Gratis';
+  }
+
+  const bioskopAdminBtn = $('btn-bioskop-admin');
+  if (bioskopAdminBtn) {
+    bioskopAdminBtn.classList.toggle('hidden', !perms.canOpenAdmin);
+  }
+}
+
+export async function handleGoogleLogin() {
+  const btn = $('btn-google-signin');
+  const msgEl = $('auth-gate-msg');
+  if (btn) btn.disabled = true;
+  if (msgEl) {
+    msgEl.textContent = '';
+    msgEl.classList.add('hidden');
+  }
+  try {
+    await signInWithGoogle();
+  } catch (e) {
+    console.error(e);
+    let errMsg = 'Login Google gagal atau dibatalkan. Silakan coba lagi.';
+    if (e?.code === 'auth/popup-blocked') {
+      errMsg = 'Pop-up login terblokir oleh browser. Izinkan pop-up lalu klik Masuk lagi.';
+    } else if (e?.code === 'auth/popup-closed-by-user') {
+      errMsg = 'Jendela login Google ditutup sebelum selesai.';
+    }
+    sessionState.authError = errMsg;
+    if (msgEl) {
+      msgEl.textContent = errMsg;
+      msgEl.classList.remove('hidden');
+    }
+    toast(errMsg, 'err');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+export async function handleGoogleLogout() {
+  closeModal('modal-account');
+  closeModal('modal-access-locked');
+  closeAdmin();
+  try {
+    await signOutGoogle();
+    toast('Anda keluar dari akun Google.');
+  } catch (e) {
+    console.error(e);
+    toast('Gagal keluar akun', 'err');
+  }
+}
+
+export function openAccountModal() {
+  const user = sessionState.user;
+  if (!user) {
+    renderAuthGate();
+    return;
+  }
+  const perms = sessionState.perms;
+  const roleDescMap = {
+    owner: 'Bagian 1 · Akses penuh ke seluruh fitur, ekspor paket white-label, dan manajemen daftar Gmail berizin.',
+    licensed: 'Bagian 2 · Dapat mengelola ruang kelas, mufrodat, soal, siswa, nilai, dan branding sekolah sendiri.',
+    free: 'Bagian 3 · Mode penjelajah gratis (read-only). Dapat membuka & mencoba seluruh materi contoh tanpa menambah atau mengubah data.'
+  };
+  if ($('acc-modal-avatar')) $('acc-modal-avatar').innerHTML = renderAvatarChipHtml(user, 64);
+  if ($('acc-modal-name')) $('acc-modal-name').textContent = user.displayName || 'Pengguna Google';
+  if ($('acc-modal-email')) $('acc-modal-email').textContent = user.email;
+  const box = $('acc-modal-role-box');
+  if (box) box.dataset.role = perms.role;
+  if ($('acc-modal-role-title')) $('acc-modal-role-title').textContent = perms.roleLabel;
+  if ($('acc-modal-role-desc')) $('acc-modal-role-desc').textContent = roleDescMap[perms.role] || '';
+  const admBtn = $('acc-modal-admin-btn');
+  if (admBtn) admBtn.classList.toggle('hidden', !perms.canOpenAdmin);
+  openModal('modal-account');
+}
+
 document.addEventListener('click', e => {
   if (e.target.classList && e.target.classList.contains('modal')) {
     if (e.target.id === 'modal-confirm') resolveConfirm(false);
@@ -299,8 +471,14 @@ window.app = {
   closeModal,
   resolveConfirm,
   setPref,
+  setSpeechRate,
   resetPrefs,
   nextWelcomePhrase,
+  interactWithMascot,
+  openDailyMissionModal,
+  openGuideModal,
+  claimDailyBonus,
+  speakWordOfTheDay,
   nextMahfuzhat,
   nextBanner,
   prevBanner,
@@ -323,6 +501,10 @@ window.app = {
   answerClassroomQuiz,
   nextClassroomQuizQuestion,
   checkStudentScore,
+  openCertificateModal,
+  openCertificateFromCelebration,
+  updateCertificatePreview,
+  downloadCertificatePng,
   renderMufrodat,
   setMufrodatMode,
   toggleUnmasteredOnly,
@@ -334,6 +516,10 @@ window.app = {
   stopMufrodatAutoPlay,
   speakIdx,
   speakExampleIdx,
+  openFlashQuizModal,
+  answerFlashQuiz,
+  nextFlashQuizQuestion,
+  speakFlashQuizWord,
   setBioskopCategory,
   setBioskopClass,
   openBioskopTheater,
@@ -376,8 +562,11 @@ window.app = {
   verifyAdminLogin,
   adminLogout,
   closeAdmin,
+  toggleAdminDrawer,
   openAdminTab,
   saveBranding,
+  handleSchoolLogoUpload,
+  clearSchoolLogo,
   openStudioFromAdmin,
   editBannerFromAdmin,
   moveAdminBanner,
@@ -429,11 +618,26 @@ window.app = {
   delVideo,
   renderEvaluasi,
   downloadGradesCsv,
+  downloadWhiteLabelPackage,
   exportAdminBackup,
   importAdminBackup,
+  applyCleanStarterTemplate,
+  restoreDemoTemplate,
   saveLocalAdminPass,
   resetLocalAdminPass,
-  resetConfig
+  resetConfig,
+  clearAccessGrantForm,
+  editAccessGrant,
+  saveAccessGrantForm,
+  toggleAccessGrantStatus,
+  quickGrantGmail,
+  delAccessGrant,
+  handleGoogleLogin,
+  handleGoogleLogout,
+  openAccountModal,
+  jSet,
+  jSetHiwar,
+  jSetKaidah
 };
 
 (async function init() {
@@ -441,6 +645,7 @@ window.app = {
   renderDashboardAll();
   setHijri();
   updateClock();
+  renderAuthGate();
   setInterval(updateClock, 1000);
 
   // Kinetic welcome cycle every 6.5s & Mahfuzhat every 14s when on dashboard
@@ -457,21 +662,50 @@ window.app = {
   }, 14000);
 
   drawWheel();
-  try {
-    if (USE_FB) await initFirebase();
-    setConfig(mergeConfig(await DB.loadConfig()));
-  } catch (e) {
-    console.error(e);
-    toast('Belum bisa memuat data online, memakai data bawaan.', 'err');
-    setConfig(mergeConfig(null));
-  }
-  renderDashboardAll();
   if ('speechSynthesis' in window) speechSynthesis.getVoices();
 
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('autostart') === '1') {
-    switchView('game', { autostart: true });
-  } else if (params.get('view') === 'game') {
-    switchView('game', { autostart: false });
+  try {
+    await initFirebase();
+    fb.onAuthStateChanged(fb.auth, async firebaseUser => {
+      try {
+        await syncUserSession(firebaseUser);
+      } catch (e) {
+        console.error(e);
+        sessionState.authReady = true;
+        sessionState.authError = 'Gagal memeriksa hak akses akun Google Anda.';
+      }
+
+      renderAuthGate();
+      syncAccountUi();
+
+      if (sessionState.user && sessionState.user.emailVerified) {
+        try {
+          const remoteCfg = await DB.loadConfig();
+          setConfig(mergeConfig(remoteCfg));
+        } catch (e) {
+          console.error(e);
+          toast('Memakai template bawaan untuk tampilan awal.', '');
+          setConfig(mergeConfig(null));
+        }
+        syncDefaultThemeFromConfig(config.defaultTheme, true);
+        refreshPublic();
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('autostart') === '1') {
+          switchView('game', { autostart: true });
+        } else if (params.get('view') === 'game') {
+          switchView('game', { autostart: false });
+        }
+      } else {
+        closeAdmin();
+        setConfig(mergeConfig(null));
+        refreshPublic();
+      }
+    });
+  } catch (e) {
+    console.error(e);
+    sessionState.authReady = true;
+    sessionState.authError = 'Gagal menghubungkan ke layanan login Google. Muat ulang halaman.';
+    renderAuthGate();
   }
 })();

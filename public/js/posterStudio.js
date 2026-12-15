@@ -12,7 +12,7 @@ import {
   validateBannerInput,
   wrapWordsByLimit
 } from './logic.js';
-import { $, config, confirmDialog, persist, toast, today } from './state.js';
+import { $, config, confirmDialog, persist, sessionState, toast, today } from './state.js';
 
 const imageCache = new Map();
 
@@ -97,10 +97,15 @@ function syncPosterInputs() {
   if ($('ps-emblem')) $('ps-emblem').checked = posterDraft.showEmblem;
   if ($('btn-clear-ps-photo')) $('btn-clear-ps-photo').classList.toggle('hidden', !posterDraft.customPhoto);
 
+  const canEdit = Boolean(sessionState.perms?.canEditLmsContent);
+  const roNotice = $('poster-readonly-notice');
+  if (roNotice) roNotice.classList.toggle('hidden', canEdit);
+
   const editBadge = $('poster-edit-badge');
-  if (editBadge) editBadge.classList.toggle('hidden', editingBannerIdx === null);
+  if (editBadge) editBadge.classList.toggle('hidden', !canEdit || editingBannerIdx === null);
   const pubBtn = $('btn-publish-poster');
   if (pubBtn) {
+    pubBtn.classList.toggle('hidden', !canEdit);
     pubBtn.innerHTML =
       editingBannerIdx !== null
         ? '<i class="fas fa-check" aria-hidden="true"></i> Simpan Perubahan Banner'
@@ -573,6 +578,10 @@ export async function downloadPosterPng() {
 }
 
 export async function publishPosterToDashboard() {
+  if (!sessionState.perms?.canEditLmsContent) {
+    toast('Mode Penjelajah Gratis tidak dapat memasang atau mengubah banner beranda.', 'err');
+    return;
+  }
   const check = validateBannerInput(posterDraft);
   if (!check.ok) {
     toast(check.error, 'err');
@@ -614,6 +623,10 @@ export async function publishPosterToDashboard() {
 }
 
 export function editInstalledBanner(idx) {
+  if (!sessionState.perms?.canEditLmsContent) {
+    toast('Mode Penjelajah Gratis hanya dapat melihat atau mengunduh PNG.', 'err');
+    return;
+  }
   const b = (config.banners || [])[idx];
   if (!b) return;
   editingBannerIdx = idx;
@@ -646,6 +659,7 @@ export function cancelEditBanner() {
 }
 
 export async function moveInstalledBanner(idx, dir) {
+  if (!sessionState.perms?.canEditLmsContent) return;
   const list = config.banners || [];
   const next = reorderArrayItem(list, idx, dir);
   if (next === list) return;
@@ -663,6 +677,7 @@ export function renderInstalledBannersList() {
     box.innerHTML = '<div class="empty">Belum ada banner terpasang. Desain di atas lalu klik Pasang ke Halaman Utama.</div>';
     return;
   }
+  const canEdit = Boolean(sessionState.perms?.canEditLmsContent);
   box.innerHTML = list
     .map(
       (b, idx) => `
@@ -676,15 +691,23 @@ export function renderInstalledBannersList() {
           ${b.arab ? `<div class="ar-mini">${esc(b.arab)}</div>` : ''}
         </div>
         <div class="actions">
-          <button type="button" class="btn-soft-sm" ${idx === 0 ? 'disabled' : ''} onclick="window.app.moveInstalledBanner(${idx}, -1)" aria-label="Geser naik ${esc(b.title)}">
-            <i class="fas fa-arrow-up" aria-hidden="true"></i>
-          </button>
-          <button type="button" class="btn-soft-sm" ${idx === list.length - 1 ? 'disabled' : ''} onclick="window.app.moveInstalledBanner(${idx}, 1)" aria-label="Geser turun ${esc(b.title)}">
-            <i class="fas fa-arrow-down" aria-hidden="true"></i>
-          </button>
-          <button type="button" class="btn-soft-sm" onclick="window.app.editInstalledBanner(${idx})">Edit</button>
+          ${
+            canEdit
+              ? `<button type="button" class="btn-soft-sm" ${idx === 0 ? 'disabled' : ''} onclick="window.app.moveInstalledBanner(${idx}, -1)" aria-label="Geser naik ${esc(b.title)}">
+                  <i class="fas fa-arrow-up" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="btn-soft-sm" ${idx === list.length - 1 ? 'disabled' : ''} onclick="window.app.moveInstalledBanner(${idx}, 1)" aria-label="Geser turun ${esc(b.title)}">
+                  <i class="fas fa-arrow-down" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="btn-soft-sm" onclick="window.app.editInstalledBanner(${idx})">Edit</button>`
+              : ''
+          }
           <button type="button" class="btn-soft-sm" onclick="window.app.openBannerLightbox(${idx})">Lihat</button>
-          <button type="button" class="btn-danger-sm" onclick="window.app.removeBanner(${idx})" aria-label="Hapus ${esc(b.title)}">Hapus</button>
+          ${
+            canEdit
+              ? `<button type="button" class="btn-danger-sm" onclick="window.app.removeBanner(${idx})" aria-label="Hapus ${esc(b.title)}">Hapus</button>`
+              : ''
+          }
         </div>
       </div>`
     )
@@ -692,6 +715,7 @@ export function renderInstalledBannersList() {
 }
 
 export async function removeBanner(idx) {
+  if (!sessionState.perms?.canEditLmsContent) return;
   const list = config.banners || [];
   const target = list[idx];
   if (!target) return;

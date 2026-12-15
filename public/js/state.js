@@ -1,26 +1,26 @@
 import {
   DEFAULT_CONFIG,
   DEFAULT_GAME_PROFILE,
+  claimDailyMissionBonus,
   clone,
   createDefaultFarmPlots,
   createDefaultLivestock,
+  emailToGrantId,
+  getRolePermissions,
   normalizeGameModeId,
+  normalizeGmail,
   normalizeQuestionType,
+  prepareSiteConfigPayload,
+  resolveUserAccessRole,
   safeParse,
   sanitizeNisn,
   stripHarakat,
-  updateGameProfile
+  updateDailyStreak,
+  updateGameProfile,
+  validateAccessGrantInput
 } from './logic.js';
 
-export const FIREBASE_CONFIG = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: ''
-};
-export const USE_FB = !!(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId);
+export let USE_FB = true;
 
 export const $ = id => document.getElementById(id);
 
@@ -36,6 +36,7 @@ export const state = {
   mfCardFlipped: false,
   mahf: 0,
   welcomeIdx: 0,
+  mascotIdx: 0,
   bannerIdx: 0,
   passTarget: null
 };
@@ -44,10 +45,36 @@ export const PREF_KEY = 'mimha_prefs_v1';
 export const GAME_PROFILE_KEY = 'mimha_game_profile_v1';
 export const MASTERED_MUFRODAT_KEY = 'mimha_mastered_mufrodat_v1';
 export const CLASS_PROGRESS_KEY = 'mimha_class_progress_v1';
+export const DAILY_STREAK_KEY = 'mimha_daily_streak_v1';
+const rawSavedPrefs = safeParse(lsGet(PREF_KEY)) || {};
+let hasCustomThemePref = Boolean(rawSavedPrefs && rawSavedPrefs.theme);
 export let prefs = Object.assign(
-  { dark: false, theme: 'sky', scale: 1, sound: true, harakat: true },
-  safeParse(lsGet(PREF_KEY)) || {}
+  { dark: false, theme: 'sky', scale: 1, sound: true, harakat: true, speechRate: 0.8 },
+  rawSavedPrefs
 );
+
+export let dailyStreak = updateDailyStreak(
+  safeParse(lsGet(DAILY_STREAK_KEY)) || { count: 0, lastDate: '', claimedDate: '' },
+  today()
+);
+lsSet(DAILY_STREAK_KEY, JSON.stringify(dailyStreak));
+
+export function refreshDailyStreak() {
+  dailyStreak = updateDailyStreak(dailyStreak, today());
+  lsSet(DAILY_STREAK_KEY, JSON.stringify(dailyStreak));
+  return dailyStreak;
+}
+
+export function claimDailyBonusState() {
+  const res = claimDailyMissionBonus(dailyStreak, gameProfile, today());
+  dailyStreak = res.streak;
+  lsSet(DAILY_STREAK_KEY, JSON.stringify(dailyStreak));
+  if (res.ok) {
+    gameProfile = res.profile;
+    lsSet(GAME_PROFILE_KEY, JSON.stringify(gameProfile));
+  }
+  return res;
+}
 
 export let masteredMufrodat = Array.isArray(safeParse(lsGet(MASTERED_MUFRODAT_KEY)))
   ? safeParse(lsGet(MASTERED_MUFRODAT_KEY)).filter(Boolean)
@@ -122,6 +149,7 @@ if (!Array.isArray(gameProfile.greetedNpcs)) {
 gameProfile.dishesCooked = Math.max(0, Number(gameProfile.dishesCooked) || 0);
 gameProfile.scholarStars = Math.max(0, Number(gameProfile.scholarStars) || 0);
 gameProfile.relicsCount = Math.max(0, Number(gameProfile.relicsCount) || 0);
+gameProfile.flashQuizDone = Math.max(0, Number(gameProfile.flashQuizDone) || 0);
 
 export function setGameProfilePref(patch) {
   gameProfile = Object.assign({}, gameProfile, patch);
@@ -140,9 +168,21 @@ export function setConfig(next) {
   config = next;
 }
 
+export const sessionState = {
+  authReady: false,
+  fbReady: false,
+  user: null,
+  role: 'guest',
+  grantDoc: null,
+  perms: getRolePermissions('guest'),
+  authError: ''
+};
+
 export const authState = {
   isAdmin: false,
-  adminStudents: {}
+  adminStudents: {},
+  adminGrants: [],
+  adminUsers: []
 };
 
 export const adminState = {
@@ -240,38 +280,205 @@ export function resolveConfirm(val) {
 }
 
 export function resetPrefsState() {
-  prefs = { dark: false, theme: 'sky', scale: 1, sound: true, harakat: true };
-  lsSet(PREF_KEY, JSON.stringify(prefs));
+  hasCustomThemePref = false;
+  const defTheme = ['sky', 'emerald', 'gold'].includes(config?.defaultTheme) ? config.defaultTheme : 'sky';
+  prefs = { dark: false, theme: defTheme, scale: 1, sound: true, harakat: true, speechRate: 0.8 };
+  try { localStorage.removeItem(PREF_KEY); } catch { /* ignore */ }
+}
+
+export function syncDefaultThemeFromConfig(defaultTheme, forceIfUnset = true) {
+  if (!['sky', 'emerald', 'gold'].includes(defaultTheme)) return;
+  if (!forceIfUnset || !hasCustomThemePref) {
+    prefs.theme = defaultTheme;
+  }
 }
 
 export function updatePrefState(k, v) {
+  if (k === 'theme') hasCustomThemePref = true;
   prefs[k] = v;
   lsSet(PREF_KEY, JSON.stringify(prefs));
 }
 
-/* ===================== DATABASE (Firebase / LocalStorage) ===================== */
+/* ===================== DATABASE & AUTH (Firebase + Guarded RBAC) ===================== */
+export const OperationType = {
+  CREATE: 'create',
+  UPDATE: 'update',
+  DELETE: 'delete',
+  LIST: 'list',
+  GET: 'get',
+  WRITE: 'write'
+};
+
 export let fb = null;
+
+export function handleFirestoreError(error, operationType, path) {
+  const user = fb?.auth?.currentUser || null;
+  const errInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: user?.uid || null,
+      email: user?.email || null,
+      emailVerified: user?.emailVerified ?? null,
+      isAnonymous: user?.isAnonymous ?? null,
+      tenantId: user?.tenantId || null,
+      providerInfo: (user?.providerData || []).map(p => ({
+        providerId: p.providerId,
+        email: p.email
+      }))
+    },
+    operationType,
+    path
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+async function testConnection() {
+  if (!fb?.db || typeof window === 'undefined') return;
+  try {
+    await fb.getDocFromServer(fb.doc(fb.db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+
 export async function initFirebase() {
-  const V = '10.12.2';
+  if (fb) return fb;
+  const V = '11.4.0';
   const B = 'https://www.gstatic.com/firebasejs/' + V + '/';
-  const [a, f, au] = await Promise.all([
+  const [cfgResp, a, f, au] = await Promise.all([
+    fetch('/firebase-applet-config.json'),
     import(B + 'firebase-app.js'),
     import(B + 'firebase-firestore.js'),
     import(B + 'firebase-auth.js')
   ]);
-  const app = a.initializeApp(FIREBASE_CONFIG);
+  if (!cfgResp.ok) throw new Error('Konfigurasi Firebase tidak ditemukan.');
+  const cfg = await cfgResp.json();
+  const app = a.getApps().length ? a.getApp() : a.initializeApp(cfg);
+  const db = f.getFirestore(app, cfg.firestoreDatabaseId);
+  const auth = au.getAuth(app);
+  const googleProvider = new au.GoogleAuthProvider();
+  googleProvider.setCustomParameters({ prompt: 'select_account' });
+
   fb = {
-    db: f.getFirestore(app),
-    auth: au.getAuth(app),
+    app,
+    db,
+    auth,
+    googleProvider,
     doc: f.doc,
     getDoc: f.getDoc,
+    getDocFromServer: f.getDocFromServer,
     setDoc: f.setDoc,
-    collection: f.collection,
-    getDocs: f.getDocs,
+    updateDoc: f.updateDoc,
     deleteDoc: f.deleteDoc,
-    signIn: au.signInWithEmailAndPassword,
+    collection: f.collection,
+    query: f.query,
+    limit: f.limit,
+    getDocs: f.getDocs,
+    serverTimestamp: f.serverTimestamp,
+    onAuthStateChanged: au.onAuthStateChanged,
+    signInWithPopup: au.signInWithPopup,
     signOut: au.signOut
   };
+  sessionState.fbReady = true;
+  testConnection();
+  return fb;
+}
+
+export async function signInWithGoogle() {
+  if (!fb) await initFirebase();
+  sessionState.authError = '';
+  return fb.signInWithPopup(fb.auth, fb.googleProvider);
+}
+
+export async function signOutGoogle() {
+  if (!fb) return;
+  await fb.signOut(fb.auth);
+}
+
+export async function syncUserSession(firebaseUser) {
+  if (!firebaseUser) {
+    sessionState.user = null;
+    sessionState.grantDoc = null;
+    sessionState.role = 'guest';
+    sessionState.perms = getRolePermissions('guest');
+    sessionState.authReady = true;
+    authState.isAdmin = false;
+    authState.adminStudents = {};
+    authState.adminGrants = [];
+    authState.adminUsers = [];
+    return sessionState;
+  }
+
+  const cleanEmail = normalizeGmail(firebaseUser.email);
+  const grantId = emailToGrantId(cleanEmail);
+  let grantDoc = null;
+
+  if (firebaseUser.emailVerified && grantId) {
+    const grantPath = `access_grants/${grantId}`;
+    try {
+      const snap = await fb.getDoc(fb.doc(fb.db, 'access_grants', grantId));
+      grantDoc = snap.exists() ? { id: snap.id, ...snap.data() } : null;
+    } catch (e) {
+      handleFirestoreError(e, OperationType.GET, grantPath);
+    }
+  }
+
+  const role = resolveUserAccessRole({
+    email: cleanEmail,
+    emailVerified: Boolean(firebaseUser.emailVerified),
+    grantDoc
+  });
+  const perms = getRolePermissions(role);
+
+  sessionState.user = {
+    uid: firebaseUser.uid,
+    email: cleanEmail,
+    emailVerified: Boolean(firebaseUser.emailVerified),
+    displayName: String(firebaseUser.displayName || '').trim() || cleanEmail.split('@')[0],
+    photoURL: String(firebaseUser.photoURL || '').trim()
+  };
+  sessionState.grantDoc = grantDoc;
+  sessionState.role = role;
+  sessionState.perms = perms;
+  sessionState.authReady = true;
+  sessionState.authError = firebaseUser.emailVerified ? '' : 'Akun Google ini belum terverifikasi emailnya.';
+  authState.isAdmin = perms.canOpenAdmin;
+
+  if (firebaseUser.emailVerified) {
+    const profilePath = `user_profiles/${firebaseUser.uid}`;
+    try {
+      const pRef = fb.doc(fb.db, 'user_profiles', firebaseUser.uid);
+      const pSnap = await fb.getDoc(pRef);
+      const displayName = sessionState.user.displayName.slice(0, 120);
+      const photoURL = sessionState.user.photoURL.slice(0, 580);
+      if (!pSnap.exists()) {
+        await fb.setDoc(pRef, {
+          uid: firebaseUser.uid,
+          email: cleanEmail.slice(0, 120),
+          displayName,
+          photoURL,
+          createdAt: fb.serverTimestamp(),
+          updatedAt: fb.serverTimestamp()
+        });
+      } else {
+        const cur = pSnap.data();
+        if (cur.displayName !== displayName || cur.photoURL !== photoURL) {
+          await fb.updateDoc(pRef, {
+            displayName,
+            photoURL,
+            updatedAt: fb.serverTimestamp()
+          });
+        }
+      }
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, profilePath);
+    }
+  }
+
+  return sessionState;
 }
 
 const LS_CFG = 'mimha_config_v1';
@@ -280,50 +487,198 @@ const localStudents = () => safeParse(lsGet(LS_STU)) || {};
 
 export const DB = {
   async loadConfig() {
-    if (USE_FB) {
-      const s = await fb.getDoc(fb.doc(fb.db, 'site', 'config'));
-      return s.exists() ? s.data() : null;
+    if (USE_FB && fb?.auth?.currentUser) {
+      const path = 'site/config';
+      try {
+        const s = await fb.getDoc(fb.doc(fb.db, 'site', 'config'));
+        return s.exists() ? s.data() : null;
+      } catch (e) {
+        handleFirestoreError(e, OperationType.GET, path);
+      }
     }
     return safeParse(lsGet(LS_CFG));
   },
   async saveConfig(c) {
-    const data = clone(c);
-    if (USE_FB) await fb.setDoc(fb.doc(fb.db, 'site', 'config'), data);
-    else lsSet(LS_CFG, JSON.stringify(data));
+    if (!sessionState.perms.canEditLmsContent) {
+      throw new Error('Akses gratis hanya dapat melihat contoh tanpa mengubah data.');
+    }
+    if (USE_FB) {
+      const uid = fb?.auth?.currentUser?.uid;
+      if (!uid) throw new Error('Silakan masuk dengan Google terlebih dahulu.');
+      const path = 'site/config';
+      const payload = Object.assign(prepareSiteConfigPayload(c, uid), {
+        updatedAt: fb.serverTimestamp()
+      });
+      try {
+        await fb.setDoc(fb.doc(fb.db, 'site', 'config'), payload);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.WRITE, path);
+      }
+    } else {
+      lsSet(LS_CFG, JSON.stringify(clone(c)));
+    }
   },
   async getStudent(nisn) {
     nisn = sanitizeNisn(nisn);
     if (!nisn) return null;
     if (USE_FB) {
-      const s = await fb.getDoc(fb.doc(fb.db, 'siswa', nisn));
-      return s.exists() ? s.data() : null;
+      if (!sessionState.perms.canManageStudents) {
+        if (nisn === '12345') {
+          return {
+            nisn: '12345',
+            name: 'Santri Contoh (Mode Penjelajah)',
+            cls: state.activeClass || '7',
+            nilai: [
+              { ket: 'Contoh Kuis Mufrodat Bab 1', val: 88, tgl: today() },
+              { ket: 'Contoh Tugas Hiwar', val: 92, tgl: today() }
+            ],
+            isDemoPreview: true
+          };
+        }
+        return null;
+      }
+      const path = `siswa/${nisn}`;
+      try {
+        const s = await fb.getDoc(fb.doc(fb.db, 'siswa', nisn));
+        return s.exists() ? s.data() : null;
+      } catch (e) {
+        handleFirestoreError(e, OperationType.GET, path);
+      }
     }
     return localStudents()[nisn] || null;
   },
   async listStudents() {
     if (USE_FB) {
-      const snap = await fb.getDocs(fb.collection(fb.db, 'siswa'));
-      const o = {};
-      snap.forEach(d => { o[d.id] = d.data(); });
-      return o;
+      if (!sessionState.perms.canManageStudents) return {};
+      const path = 'siswa';
+      try {
+        const q = fb.query(fb.collection(fb.db, 'siswa'), fb.limit(300));
+        const snap = await fb.getDocs(q);
+        const o = {};
+        snap.forEach(d => { o[d.id] = d.data(); });
+        return o;
+      } catch (e) {
+        handleFirestoreError(e, OperationType.LIST, path);
+      }
     }
     return localStudents();
   },
   async saveStudent(s) {
-    const data = clone(s);
-    if (USE_FB) await fb.setDoc(fb.doc(fb.db, 'siswa', data.nisn), data);
-    else {
+    if (!sessionState.perms.canManageStudents) {
+      throw new Error('Akses gratis tidak dapat mengubah data santri.');
+    }
+    const cleanNisn = sanitizeNisn(s?.nisn);
+    const data = {
+      nisn: cleanNisn.slice(0, 32),
+      name: String(s?.name || '').trim().slice(0, 120),
+      cls: ['7', '8', '9'].includes(String(s?.cls)) ? String(s.cls) : '7',
+      nilai: Array.isArray(s?.nilai) ? clone(s.nilai.slice(0, 200)) : []
+    };
+    if (USE_FB) {
+      const uid = fb?.auth?.currentUser?.uid || '';
+      const path = `siswa/${data.nisn}`;
+      try {
+        await fb.setDoc(fb.doc(fb.db, 'siswa', data.nisn), {
+          ...data,
+          updatedBy: uid,
+          updatedAt: fb.serverTimestamp()
+        });
+      } catch (e) {
+        handleFirestoreError(e, OperationType.WRITE, path);
+      }
+    } else {
       const all = localStudents();
       all[data.nisn] = data;
       lsSet(LS_STU, JSON.stringify(all));
     }
   },
   async deleteStudent(nisn) {
-    if (USE_FB) await fb.deleteDoc(fb.doc(fb.db, 'siswa', nisn));
-    else {
+    if (!sessionState.perms.canManageStudents) {
+      throw new Error('Akses gratis tidak dapat menghapus data santri.');
+    }
+    const cleanNisn = sanitizeNisn(nisn);
+    if (USE_FB) {
+      const path = `siswa/${cleanNisn}`;
+      try {
+        await fb.deleteDoc(fb.doc(fb.db, 'siswa', cleanNisn));
+      } catch (e) {
+        handleFirestoreError(e, OperationType.DELETE, path);
+      }
+    } else {
       const all = localStudents();
-      delete all[nisn];
+      delete all[cleanNisn];
       lsSet(LS_STU, JSON.stringify(all));
+    }
+  },
+  async listAccessGrants() {
+    if (!USE_FB || !sessionState.perms.canManageAccessGrants) return [];
+    const path = 'access_grants';
+    try {
+      const q = fb.query(fb.collection(fb.db, 'access_grants'), fb.limit(200));
+      const snap = await fb.getDocs(q);
+      const list = [];
+      snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+      return list.sort((a, b) => String(a.email || '').localeCompare(String(b.email || '')));
+    } catch (e) {
+      handleFirestoreError(e, OperationType.LIST, path);
+    }
+  },
+  async saveAccessGrant(input) {
+    if (!sessionState.perms.canManageAccessGrants) {
+      throw new Error('Hanya pemilik penuh yang dapat mengelola akses Gmail.');
+    }
+    const check = validateAccessGrantInput(input);
+    if (!check.ok) throw new Error(check.error);
+    const uid = fb?.auth?.currentUser?.uid || '';
+    const ref = fb.doc(fb.db, 'access_grants', check.grantId);
+    const path = `access_grants/${check.grantId}`;
+    try {
+      const existing = await fb.getDoc(ref);
+      if (!existing.exists()) {
+        await fb.setDoc(ref, {
+          ...check.data,
+          addedBy: uid,
+          createdAt: fb.serverTimestamp(),
+          updatedAt: fb.serverTimestamp()
+        });
+      } else {
+        await fb.updateDoc(ref, {
+          displayName: check.data.displayName,
+          role: check.data.role,
+          status: check.data.status,
+          note: check.data.note,
+          updatedAt: fb.serverTimestamp()
+        });
+      }
+      return check;
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, path);
+    }
+  },
+  async deleteAccessGrant(grantId) {
+    if (!sessionState.perms.canManageAccessGrants) {
+      throw new Error('Hanya pemilik penuh yang dapat menghapus akses Gmail.');
+    }
+    const cleanId = String(grantId || '').replace(/[^a-zA-Z0-9_\-]/g, '');
+    if (!cleanId) return;
+    const path = `access_grants/${cleanId}`;
+    try {
+      await fb.deleteDoc(fb.doc(fb.db, 'access_grants', cleanId));
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, path);
+    }
+  },
+  async listUserProfiles() {
+    if (!USE_FB || !sessionState.perms.canManageAccessGrants) return [];
+    const path = 'user_profiles';
+    try {
+      const q = fb.query(fb.collection(fb.db, 'user_profiles'), fb.limit(120));
+      const snap = await fb.getDocs(q);
+      const list = [];
+      snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+      return list;
+    } catch (e) {
+      handleFirestoreError(e, OperationType.LIST, path);
     }
   }
 };
@@ -334,6 +689,10 @@ export function setRefreshCallback(fn) {
 }
 
 export async function persist(msg) {
+  if (!sessionState.perms.canEditLmsContent) {
+    toast('Mode Penjelajah Gratis hanya dapat melihat contoh tanpa mengubah data.', 'err');
+    return false;
+  }
   try {
     await DB.saveConfig(config);
     toast(msg || 'Tersimpan', 'ok');
@@ -343,8 +702,7 @@ export async function persist(msg) {
     console.error(e);
     toast(
       'Gagal menyimpan: ' +
-        (e.code || e.message || 'error') +
-        (e.code === 'permission-denied' ? ' (login admin dulu / cek rules)' : ''),
+        (e.code || e.message || 'error'),
       'err'
     );
     return false;
@@ -422,7 +780,8 @@ export function speak(t) {
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(t);
   u.lang = 'ar-SA';
-  u.rate = 0.8;
+  const rate = Number(prefs.speechRate);
+  u.rate = rate >= 0.5 && rate <= 1.5 ? rate : 0.8;
   const v = speechSynthesis.getVoices().find(x => /^ar/i.test(x.lang));
   if (v) u.voice = v;
   else if (speechSynthesis.getVoices().length) {
