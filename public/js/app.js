@@ -1,4 +1,4 @@
-import { esc, mergeConfig, safeUrl } from './logic.js';
+import { esc, formatGoogleAuthError, mergeConfig, safeUrl } from './logic.js';
 import {
   $,
   DB,
@@ -333,6 +333,9 @@ function renderAuthGate() {
   const loadEl = $('auth-gate-loading');
   const actEl = $('auth-gate-actions');
   const msgEl = $('auth-gate-msg');
+  const helpEl = $('auth-gate-help');
+  const helpTxt = $('auth-gate-help-txt');
+  const tabBtn = $('btn-open-full-tab');
   if (!gate) return;
 
   const isAllowedIn = Boolean(sessionState.authReady && sessionState.user && sessionState.user.emailVerified);
@@ -346,6 +349,20 @@ function renderAuthGate() {
     const errText = sessionState.authError || '';
     msgEl.textContent = errText;
     msgEl.classList.toggle('hidden', !errText);
+  }
+
+  let inIframe = false;
+  try { inIframe = window.self !== window.top; } catch { inIframe = true; }
+  if (helpEl && tabBtn && helpTxt) {
+    if (inIframe && !isAllowedIn && sessionState.authReady) {
+      helpTxt.textContent = 'Jika jendela login Google gagal di dalam bingkai pratinjau, buka aplikasi ini di tab browser penuh.';
+      tabBtn.href = window.location.href;
+      tabBtn.classList.remove('hidden');
+      helpEl.classList.remove('hidden');
+    } else if (!sessionState.authError) {
+      helpEl.classList.add('hidden');
+      tabBtn.classList.add('hidden');
+    }
   }
 }
 
@@ -390,10 +407,18 @@ function syncAccountUi() {
   }
 }
 
+let googleLoginInFlight = false;
 export async function handleGoogleLogin() {
+  if (googleLoginInFlight) return;
+  googleLoginInFlight = true;
   const btn = $('btn-google-signin');
+  const lbl = $('btn-google-signin-lbl');
   const msgEl = $('auth-gate-msg');
+  const helpEl = $('auth-gate-help');
+  const helpTxt = $('auth-gate-help-txt');
+  const tabBtn = $('btn-open-full-tab');
   if (btn) btn.disabled = true;
+  if (lbl) lbl.textContent = 'Membuka jendela Google…';
   if (msgEl) {
     msgEl.textContent = '';
     msgEl.classList.add('hidden');
@@ -401,21 +426,26 @@ export async function handleGoogleLogin() {
   try {
     await signInWithGoogle();
   } catch (e) {
-    console.error(e);
-    let errMsg = 'Login Google gagal atau dibatalkan. Silakan coba lagi.';
-    if (e?.code === 'auth/popup-blocked') {
-      errMsg = 'Pop-up login terblokir oleh browser. Izinkan pop-up lalu klik Masuk lagi.';
-    } else if (e?.code === 'auth/popup-closed-by-user') {
-      errMsg = 'Jendela login Google ditutup sebelum selesai.';
-    }
-    sessionState.authError = errMsg;
+    console.error('Google Sign-In Error:', e?.code || '', e);
+    let inIframe = false;
+    try { inIframe = window.self !== window.top; } catch { inIframe = true; }
+    const diag = formatGoogleAuthError(e, window.location.hostname, inIframe);
+    sessionState.authError = diag.message;
     if (msgEl) {
-      msgEl.textContent = errMsg;
+      msgEl.textContent = diag.message;
       msgEl.classList.remove('hidden');
     }
-    toast(errMsg, 'err');
+    if (helpEl && tabBtn && helpTxt && diag.showOpenNewTab) {
+      helpTxt.textContent = 'Pratinjau iframe sering memblokir pop-up Google. Klik tombol di bawah untuk membuka di tab Chrome/Safari penuh:';
+      tabBtn.href = window.location.href;
+      tabBtn.classList.remove('hidden');
+      helpEl.classList.remove('hidden');
+    }
+    toast(diag.message, 'err');
   } finally {
+    googleLoginInFlight = false;
     if (btn) btn.disabled = false;
+    if (lbl) lbl.textContent = 'Masuk dengan Google (Gmail)';
   }
 }
 
@@ -634,10 +664,7 @@ window.app = {
   delAccessGrant,
   handleGoogleLogin,
   handleGoogleLogout,
-  openAccountModal,
-  jSet,
-  jSetHiwar,
-  jSetKaidah
+  openAccountModal
 };
 
 (async function init() {
@@ -672,7 +699,14 @@ window.app = {
       } catch (e) {
         console.error(e);
         sessionState.authReady = true;
-        sessionState.authError = 'Gagal memeriksa hak akses akun Google Anda.';
+        const msg = String(e?.message || '');
+        if (/does not exist|not-found/i.test(msg)) {
+          sessionState.authError = 'Database Firestore belum dibuat di project Firebase (lms-bahasa-arab). Buat Firestore Database di Firebase Console lalu muat ulang.';
+        } else if (/permission|insufficient/i.test(msg)) {
+          sessionState.authError = 'Akses Firestore ditolak. Pastikan isi file firestore.rules sudah dipublikasikan di tab Firestore → Rules pada Firebase Console.';
+        } else {
+          sessionState.authError = 'Gagal memeriksa hak akses akun Google Anda.';
+        }
       }
 
       renderAuthGate();
@@ -705,7 +739,8 @@ window.app = {
   } catch (e) {
     console.error(e);
     sessionState.authReady = true;
-    sessionState.authError = 'Gagal menghubungkan ke layanan login Google. Muat ulang halaman.';
+    const detail = e?.message ? ` (${e.message})` : '';
+    sessionState.authError = `Gagal menghubungkan ke layanan login Google${detail}. Muat ulang halaman.`;
     renderAuthGate();
   }
 })();

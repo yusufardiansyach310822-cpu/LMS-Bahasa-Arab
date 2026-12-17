@@ -641,3 +641,21 @@ test('3-tier Google Auth role resolution, permissions, and Gmail grant validatio
   assert.equal(cfgPayload.updatedBy, 'uid-123');
 });
 
+test('formatGoogleAuthError surfaces specific actionable messages and iframe tab-open hint', async () => {
+  const { formatGoogleAuthError } = await import('./logic.js');
+
+  const unauth = formatGoogleAuthError({ code: 'auth/unauthorized-domain' }, 'localhost', false);
+  assert.equal(unauth.code, 'auth/unauthorized-domain');
+  assert.match(unauth.message, /localhost/);
+  assert.match(unauth.message, /Authorized Domains/i);
+  assert.equal(unauth.showOpenNewTab, false);
+
+  const iframeBlocked = formatGoogleAuthError({ code: 'auth/internal-error' }, 'ais-dev.run.app', true);
+  assert.equal(iframeBlocked.showOpenNewTab, true);
+  assert.match(iframeBlocked.message, /Tab Browser Penuh/);
+
+  const unknown = formatGoogleAuthError({ code: 'auth/custom-test' }, 'ais-dev.run.app', false);
+  assert.match(unknown.message, /\[auth\/custom-test\]/);
+});
+
+

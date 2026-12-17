@@ -2380,3 +2380,75 @@ export function prepareSiteConfigPayload(rawCfg, uid = '') {
   };
 }
 
+export function formatGoogleAuthError(error, hostname = '', inIframe = false) {
+  const code = String(error?.code || '').trim();
+  const host = String(hostname || '').trim();
+  const iframeHints = new Set([
+    'auth/popup-blocked',
+    'auth/popup-closed-by-user',
+    'auth/cancelled-popup-request',
+    'auth/web-storage-unsupported',
+    'auth/internal-error'
+  ]);
+
+  if (code === 'auth/unauthorized-domain') {
+    const domainInfo = host ? ` (${host})` : '';
+    return {
+      code,
+      showOpenNewTab: false,
+      message: `Domain ini${domainInfo} belum terdaftar di Authorized Domains Firebase. Buka lewat link aplikasi resmi AI Studio atau tambahkan "${host || 'domain Anda'}" di Firebase Console → Authentication → Settings → Authorized domains.`
+    };
+  }
+  if (code === 'auth/popup-blocked') {
+    return {
+      code,
+      showOpenNewTab: Boolean(inIframe),
+      message: 'Pop-up login Google terblokir oleh browser. Izinkan pop-up untuk situs ini lalu klik Masuk lagi.'
+    };
+  }
+  if (code === 'auth/popup-closed-by-user') {
+    return {
+      code,
+      showOpenNewTab: Boolean(inIframe),
+      message: 'Jendela login Google ditutup sebelum proses masuk selesai. Silakan klik Masuk lagi.'
+    };
+  }
+  if (code === 'auth/cancelled-popup-request') {
+    return {
+      code,
+      showOpenNewTab: Boolean(inIframe),
+      message: 'Permintaan pop-up login sebelumnya bentrok atau dibatalkan. Tunggu sebentar lalu klik Masuk satu kali lagi.'
+    };
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return {
+      code,
+      showOpenNewTab: false,
+      message: 'Metode login Google belum aktif di Firebase Console (Authentication → Sign-in method → Google).'
+    };
+  }
+  if (code === 'auth/web-storage-unsupported' || code === 'auth/internal-error') {
+    return {
+      code,
+      showOpenNewTab: Boolean(inIframe),
+      message: inIframe
+        ? 'Pratinjau di dalam bingkai (iframe) memblokir pop-up atau cookie Google. Klik "Buka di Tab Browser Penuh" di bawah lalu masuk lewat Chrome/Safari.'
+        : 'Browser memblokir penyimpanan atau jendela pop-up login Google. Pastikan cookie/pop-up diizinkan lalu coba di Chrome atau Safari.'
+    };
+  }
+  if (code === 'auth/network-request-failed') {
+    return {
+      code,
+      showOpenNewTab: false,
+      message: 'Koneksi ke layanan login Google gagal. Periksa jaringan internet atau nonaktifkan pemblokir iklan/skrip lalu coba lagi.'
+    };
+  }
+  const suffix = code ? ` [${code}]` : '';
+  return {
+    code: code || 'unknown',
+    showOpenNewTab: Boolean(inIframe && (!code || iframeHints.has(code))),
+    message: `Login Google gagal atau dibatalkan${suffix}. ${inIframe ? 'Jika memakai pratinjau, coba buka di tab browser penuh.' : 'Silakan coba lagi.'}`
+  };
+}
+
+

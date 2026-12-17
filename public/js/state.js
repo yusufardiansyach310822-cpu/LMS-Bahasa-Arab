@@ -349,15 +349,17 @@ export async function initFirebase() {
   const V = '11.4.0';
   const B = 'https://www.gstatic.com/firebasejs/' + V + '/';
   const [cfgResp, a, f, au] = await Promise.all([
-    fetch('/firebase-applet-config.json'),
+    fetch('/firebase-config.json'),
     import(B + 'firebase-app.js'),
     import(B + 'firebase-firestore.js'),
     import(B + 'firebase-auth.js')
   ]);
-  if (!cfgResp.ok) throw new Error('Konfigurasi Firebase tidak ditemukan.');
+  if (!cfgResp.ok) throw new Error('Konfigurasi Firebase (/firebase-config.json) tidak ditemukan.');
   const cfg = await cfgResp.json();
   const app = a.getApps().length ? a.getApp() : a.initializeApp(cfg);
-  const db = f.getFirestore(app, cfg.firestoreDatabaseId);
+  const db = cfg.firestoreDatabaseId
+    ? f.getFirestore(app, cfg.firestoreDatabaseId)
+    : f.getFirestore(app);
   const auth = au.getAuth(app);
   const googleProvider = new au.GoogleAuthProvider();
   googleProvider.setCustomParameters({ prompt: 'select_account' });
