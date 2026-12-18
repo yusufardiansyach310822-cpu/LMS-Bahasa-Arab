@@ -10,6 +10,7 @@ import {
   normalizeGameModeId,
   normalizeGmail,
   normalizeQuestionType,
+  normalizeRombel,
   prepareSiteConfigPayload,
   resolveUserAccessRole,
   safeParse,
@@ -19,6 +20,8 @@ import {
   updateGameProfile,
   validateAccessGrantInput
 } from './logic.js';
+
+export const DEFAULT_FIRESTORE_DATABASE_ID = 'ai-studio-lmspembelajaranb-b3cf4405-c79e-47a3-8f8b-21c8e9105530';
 
 export let USE_FB = true;
 
@@ -168,9 +171,23 @@ export function setConfig(next) {
   config = next;
 }
 
+export const DIRECT_GUEST_KEY = 'mimha_direct_guest_v1';
+
+export function hasDirectGuestFlag() {
+  try { return sessionStorage.getItem(DIRECT_GUEST_KEY) === '1'; } catch { return false; }
+}
+
+function setDirectGuestFlag(enabled) {
+  try {
+    if (enabled) sessionStorage.setItem(DIRECT_GUEST_KEY, '1');
+    else sessionStorage.removeItem(DIRECT_GUEST_KEY);
+  } catch { /* ignore */ }
+}
+
 export const sessionState = {
   authReady: false,
   fbReady: false,
+  directGuest: false,
   user: null,
   role: 'guest',
   grantDoc: null,
@@ -184,6 +201,33 @@ export const authState = {
   adminGrants: [],
   adminUsers: []
 };
+
+export function enterDirectGuestMode() {
+  setDirectGuestFlag(true);
+  sessionState.directGuest = true;
+  sessionState.user = null;
+  sessionState.grantDoc = null;
+  sessionState.role = 'free';
+  sessionState.perms = getRolePermissions('free');
+  sessionState.authReady = true;
+  sessionState.authError = '';
+  authState.isAdmin = false;
+  authState.adminStudents = {};
+  authState.adminGrants = [];
+  authState.adminUsers = [];
+  return sessionState;
+}
+
+export function exitDirectGuestMode() {
+  setDirectGuestFlag(false);
+  sessionState.directGuest = false;
+  if (!sessionState.user) {
+    sessionState.role = 'guest';
+    sessionState.perms = getRolePermissions('guest');
+    authState.isAdmin = false;
+  }
+  return sessionState;
+}
 
 export const adminState = {
   tab: 'ringkasan',
@@ -357,9 +401,8 @@ export async function initFirebase() {
   if (!cfgResp.ok) throw new Error('Konfigurasi Firebase (/firebase-config.json) tidak ditemukan.');
   const cfg = await cfgResp.json();
   const app = a.getApps().length ? a.getApp() : a.initializeApp(cfg);
-  const db = cfg.firestoreDatabaseId
-    ? f.getFirestore(app, cfg.firestoreDatabaseId)
-    : f.getFirestore(app);
+  const databaseId = String(cfg.firestoreDatabaseId || DEFAULT_FIRESTORE_DATABASE_ID).trim() || DEFAULT_FIRESTORE_DATABASE_ID;
+  const db = f.getFirestore(app, databaseId);
   const auth = au.getAuth(app);
   const googleProvider = new au.GoogleAuthProvider();
   googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -385,7 +428,7 @@ export async function initFirebase() {
     signOut: au.signOut
   };
   sessionState.fbReady = true;
-  testConnection();
+  if (!hasDirectGuestFlag()) testConnection();
   return fb;
 }
 
@@ -396,12 +439,17 @@ export async function signInWithGoogle() {
 }
 
 export async function signOutGoogle() {
+  exitDirectGuestMode();
   if (!fb) return;
   await fb.signOut(fb.auth);
 }
 
 export async function syncUserSession(firebaseUser) {
   if (!firebaseUser) {
+    if (hasDirectGuestFlag()) {
+      return enterDirectGuestMode();
+    }
+    sessionState.directGuest = false;
     sessionState.user = null;
     sessionState.grantDoc = null;
     sessionState.role = 'guest';
@@ -413,6 +461,8 @@ export async function syncUserSession(firebaseUser) {
     authState.adminUsers = [];
     return sessionState;
   }
+  setDirectGuestFlag(false);
+  sessionState.directGuest = false;
 
   const cleanEmail = normalizeGmail(firebaseUser.email);
   const grantId = emailToGrantId(cleanEmail);
@@ -570,10 +620,12 @@ export const DB = {
       throw new Error('Akses gratis tidak dapat mengubah data santri.');
     }
     const cleanNisn = sanitizeNisn(s?.nisn);
+    const cls = ['7', '8', '9'].includes(String(s?.cls)) ? String(s.cls) : '7';
     const data = {
       nisn: cleanNisn.slice(0, 32),
       name: String(s?.name || '').trim().slice(0, 120),
-      cls: ['7', '8', '9'].includes(String(s?.cls)) ? String(s.cls) : '7',
+      cls,
+      rombel: normalizeRombel(s?.rombel, cls).slice(0, 16),
       nilai: Array.isArray(s?.nilai) ? clone(s.nilai.slice(0, 200)) : []
     };
     if (USE_FB) {

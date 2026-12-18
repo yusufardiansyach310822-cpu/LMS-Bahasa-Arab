@@ -4,6 +4,7 @@ import {
   buildCertificateData,
   esc,
   evaluateStudentPerformance,
+  formatStudentClassLabel,
   getClassProgressStats,
   getClassroomMufrodat,
   getClassroomQuizPool,
@@ -779,7 +780,7 @@ export async function checkStudentScore() {
       res.innerHTML = `<div class="scorebox">
         <div class="cr-eval-head">
           <div>
-            <div style="font-size:11px;color:var(--muted);font-weight:700">DATA SANTRI DITEMUKAN · NISN ${esc(st.nisn)}</div>
+            <div style="font-size:11px;color:var(--muted);font-weight:700">DATA SANTRI DITEMUKAN · NISN ${esc(st.nisn)} · ${esc(formatStudentClassLabel(st.cls, st.rombel))}</div>
             <div style="font-weight:900;font-size:18px;color:var(--cp);margin-top:2px">${esc(st.name)}</div>
           </div>
           <div class="cr-eval-badge ${badgeCls}">

@@ -53,7 +53,7 @@ service cloud.firestore {
           'schoolAddress', 'schoolContact', 'defaultTheme', 'vendorNote',
           'about', 'passHint', 'classDesc', 'announcements', 'classPass',
           'spinner', 'videos', 'banners', 'mufrodat', 'bab', 'quizBank',
-          'updatedBy', 'updatedAt'
+          'rombelOptions', 'updatedBy', 'updatedAt'
         ])
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
         && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 240))
@@ -76,16 +76,18 @@ service cloud.firestore {
         && data.mufrodat is list && data.mufrodat.size() <= 1500 && (data.mufrodat.size() == 0 || data.mufrodat[0] is map)
         && data.bab is map
         && data.quizBank is list && data.quizBank.size() <= 1500 && (data.quizBank.size() == 0 || data.quizBank[0] is map)
+        && (!('rombelOptions' in data) || data.rombelOptions is map)
         && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128
         && data.updatedAt is timestamp && data.updatedAt == request.time;
     }
 
     function isValidStudent(data, nisn) {
       return data.keys().hasAll(['nisn', 'name', 'cls', 'nilai', 'updatedBy', 'updatedAt'])
-        && data.keys().hasOnly(['nisn', 'name', 'cls', 'nilai', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['nisn', 'name', 'cls', 'rombel', 'nilai', 'updatedBy', 'updatedAt'])
         && data.nisn is string && isValidId(data.nisn) && data.nisn.size() <= 32 && data.nisn == nisn
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
         && data.cls is string && data.cls in ['7', '8', '9']
+        && (!('rombel' in data) || (data.rombel is string && data.rombel.size() <= 16))
         && data.nilai is list && data.nilai.size() <= 200
         && (data.nilai.size() == 0 || data.nilai[0] is map)
         && data.updatedBy is string && data.updatedBy == request.auth.uid && data.updatedBy.size() <= 128
@@ -133,7 +135,7 @@ service cloud.firestore {
           'schoolAddress', 'schoolContact', 'defaultTheme', 'vendorNote',
           'about', 'passHint', 'classDesc', 'announcements', 'classPass',
           'spinner', 'videos', 'banners', 'mufrodat', 'bab', 'quizBank',
-          'updatedBy', 'updatedAt'
+          'rombelOptions', 'updatedBy', 'updatedAt'
         ]);
       allow delete: if isVerified() && isValidId(docId) && docId == 'config' && isOwner();
     }
@@ -149,7 +151,7 @@ service cloud.firestore {
         && isValidStudent(incoming(), nisn)
         && isLicensed()
         && incoming().nisn == existing().nisn
-        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'cls', 'nilai', 'updatedBy', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'cls', 'rombel', 'nilai', 'updatedBy', 'updatedAt']);
       allow delete: if isVerified() && isValidId(nisn) && isLicensed();
     }
 

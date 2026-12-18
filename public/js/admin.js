@@ -13,8 +13,14 @@ import {
   evaluateStudentPerformance,
   filterQuizItems,
   formatHiwarLines,
+  formatStudentClassLabel,
+  getRombelListForClass,
+  matchesClassFilter,
   normalizeGmail,
+  normalizeRombel,
   num,
+  parseBulkStudentsText,
+  parseClassFilterValue,
   parseHiwarLines,
   reorderArrayItem,
   safeParse,
@@ -59,10 +65,30 @@ export function setAdminCallbacks({ refreshPublic, switchView, openClassroom, ed
 }
 
 export function openAccessLockedModal(customMsg = '') {
+  const isDirectGuest = Boolean(sessionState.directGuest && !sessionState.user);
   const emailEl = $('access-locked-email');
   if (emailEl) emailEl.textContent = sessionState.user?.email || '-';
   const msgEl = $('access-locked-msg');
-  if (msgEl && customMsg) msgEl.textContent = customMsg;
+  if (msgEl) {
+    msgEl.textContent = customMsg
+      ? customMsg
+      : isDirectGuest
+        ? 'Anda masuk langsung sebagai Penjelajah Gratis tanpa Gmail. Anda bebas mencoba Ruang Kelas, Mufrodat, Bioskop, Roda Acak, dan Arena Game contoh, namun tidak dapat menambah atau mengubah data.'
+        : 'Akun Gmail Anda saat ini berada dalam Mode Penjelajah Gratis. Anda bebas mencoba Ruang Kelas, Mufrodat, Bioskop, Roda Acak, dan Arena Game dengan materi contoh, namun tidak dapat menambah, mengubah, atau menghapus data.';
+  }
+  const hintBox = $('access-locked-hint-box');
+  if (hintBox) {
+    if (isDirectGuest) {
+      hintBox.innerHTML = '<b>Ingin mengelola sekolah &amp; data santri?</b><br>Klik <b>Masuk dengan Gmail</b> di bawah untuk masuk menggunakan akun Google Pemilik Penuh atau Akun Berizin.';
+    } else {
+      const em = esc(sessionState.user?.email || '-');
+      hintBox.innerHTML = `<b>Ingin mengelola sekolah sendiri?</b><br>Minta Pemilik Utama mendaftarkan alamat Gmail Anda (<span id="access-locked-email" style="font-weight:700">${em}</span>) sebagai <b>Akun Berizin</b>, atau masuk ulang memakai Gmail yang sudah terdaftar.`;
+    }
+  }
+  const switchBtn = $('access-locked-switch-btn');
+  if (switchBtn) {
+    switchBtn.textContent = isDirectGuest ? 'Masuk dengan Gmail' : 'Ganti Gmail';
+  }
   openModal('modal-access-locked');
 }
 
@@ -237,6 +263,42 @@ const clsOptions = (sel, all) =>
     .map(c => `<option value="${c}"${String(sel) === c ? ' selected' : ''}>Ruang Kelas ${c}</option>`)
     .join('');
 
+function rombelSelectOptions(cls, selRom = '', includeEmpty = true) {
+  const c = ['7', '8', '9'].includes(String(cls)) ? String(cls) : '7';
+  const normSel = normalizeRombel(selRom, c);
+  const list = getRombelListForClass(config, c).slice();
+  if (normSel && !list.includes(normSel)) list.push(normSel);
+  return (
+    (includeEmpty ? `<option value=""${!normSel ? ' selected' : ''}>Tanpa Rombel (Kelas ${c} Umum)</option>` : '') +
+    list.map(r => `<option value="${esc(r)}"${normSel === r ? ' selected' : ''}>Kelas ${c}${esc(r)}</option>`).join('')
+  );
+}
+
+function studentFilterOptions(sel = 'all', includeAll = true) {
+  const { cls: selCls, rombel: selRom } = parseClassFilterValue(sel);
+  const selKey = selCls === 'all' ? 'all' : selRom ? `${selCls}|${selRom}` : selCls;
+  return (
+    (includeAll ? `<option value="all"${selKey === 'all' ? ' selected' : ''}>Semua Kelas</option>` : '') +
+    ['7', '8', '9']
+      .map(c => {
+        const roms = getRombelListForClass(config, c);
+        return (
+          `<option value="${c}"${selKey === c ? ' selected' : ''}>Kelas ${c} (Semua)</option>` +
+          roms
+            .map(r => `<option value="${c}|${esc(r)}"${selKey === `${c}|${r}` ? ' selected' : ''}>&nbsp;&nbsp;↳ Kelas ${c}${esc(r)}</option>`)
+            .join('')
+        );
+      })
+      .join('')
+  );
+}
+
+function formatClassFilterTitle(filterVal) {
+  const { cls, rombel } = parseClassFilterValue(filterVal);
+  if (cls === 'all') return 'Semua Kelas';
+  return formatStudentClassLabel(cls, rombel);
+}
+
 const head = (ico, t, s) => `<h2>${ico} ${t}</h2><div class="adm-sub">${s}</div>`;
 const PAGES = {};
 const PAGE_INIT = {};
@@ -254,11 +316,15 @@ PAGES.ringkasan = async () => {
       const babs = Array.isArray(config.bab?.[c]) ? config.bab[c] : [];
       const mtgs = babs.reduce((acc, b) => acc + (Array.isArray(b.pertemuan) ? b.pertemuan.length : 0), 0);
       const evalSummary = computeClassEval(authState.adminStudents, c, '', 75);
+      const roms = getRombelListForClass(config, c);
+      const romBreakdown = roms
+        .map(r => `${c}${r}: ${stats.studentsByRombel[`${c}${r}`] || 0}`)
+        .join(' · ');
       return `<div class="adm-cls-card">
         <div class="adm-cls-top">
           <div>
             <b>Ruang Kelas ${c}</b>
-            <small>Sandi: <code>${esc(config.classPass?.[c] || '-')}</code></small>
+            <small>Sandi: <code>${esc(config.classPass?.[c] || '-')}</code>${romBreakdown ? ` · Rombel ${esc(romBreakdown)}` : ''}</small>
           </div>
           <span class="adm-badge">${stats.studentsByClass[c]} Santri</span>
         </div>
@@ -533,9 +599,19 @@ export async function delAdminBanner(i) {
   openAdminTab('banner');
 }
 
-/* ---- 4. Pengaturan Kelas (Pengumuman, Kata Sandi & Preset Roda Acak) ---- */
+/* ---- 4. Pengaturan Kelas (Rombel Paralel, Pengumuman, Kata Sandi & Preset Roda Acak) ---- */
 PAGES.kelas = () =>
-  head('🏫', 'Pengaturan Kelas & Akses', 'Kelola papan pengumuman, kata kunci masuk kelas, dan daftar nama preset Roda Acak per kelas dalam satu halaman.') +
+  head('🏫', 'Pengaturan Kelas, Rombel & Akses', 'Atur kelas paralel (7A, 7B, dst.), papan pengumuman, kata kunci masuk kelas, dan preset Roda Acak.') +
+  `<div class="adm-card">
+    <h4>🏷️ Daftar Rombel / Kelas Paralel (mis. 7A, 7B, 8A, 8B)</h4>
+    <p style="margin:0 0 12px;color:#94a3b8;font-size:13px">Pisahkan akhiran rombel dengan koma (contoh: <b>A, B</b> atau <b>A, B, C, Tahfidz</b>). Rombel akan muncul di Data Siswa, Input Nilai Sekelas, dan Rekap KKM.</p>
+    <div class="r3">
+      ${['7', '8', '9']
+        .map(c => `<div><label class="adm-lbl">Rombel Kelas ${c}</label><input class="adm-in" id="rb-${c}" value="${esc(getRombelListForClass(config, c).join(', '))}" placeholder="A, B"></div>`)
+        .join('')}
+    </div>
+    <div style="margin-top:12px"><button type="button" class="adm-btn green" onclick="window.app.saveRombelOptions()">Simpan Daftar Rombel</button></div>
+  </div>` +
   `<div class="adm-card">
     <h4>📢 Papan Pengumuman Ruang Kelas</h4>
     ${['7', '8', '9']
@@ -565,6 +641,24 @@ PAGES.kelas = () =>
 PAGES.pengumuman = PAGES.kelas;
 PAGES.sandi = PAGES.kelas;
 PAGES.spinner = PAGES.kelas;
+
+export function saveRombelOptions() {
+  config.rombelOptions = config.rombelOptions || {};
+  ['7', '8', '9'].forEach(c => {
+    const raw = $('rb-' + c)?.value || '';
+    const list = [];
+    const seen = new Set();
+    raw.split(/[,\n]/).forEach(part => {
+      const clean = normalizeRombel(part, c);
+      if (clean && !seen.has(clean)) {
+        seen.add(clean);
+        list.push(clean);
+      }
+    });
+    config.rombelOptions[c] = list.slice(0, 12);
+  });
+  persist('Daftar rombel kelas paralel tersimpan');
+}
 
 export function saveAnn() {
   ['7', '8', '9'].forEach(c => {
@@ -735,40 +829,68 @@ async function loadAdminStudents() {
 PAGES.siswa = async () => {
   await loadAdminStudents();
   const stats = computeAdminOverviewStats(config, authState.adminStudents);
+  const rombelChips = Object.entries(stats.studentsByRombel || {})
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([key, cnt]) => `<span class="adm-chip-muted">Kelas ${esc(key)}: <b>${cnt}</b></span>`)
+    .join('');
+  const defRombel7 = getRombelListForClass(config, '7')[0] || '';
   return (
-    head('👥', 'Master Data Siswa', 'Kelola NISN, nama, dan kelas. Nilai diinput di menu Input Nilai (satuan atau sekelas).') +
+    head('👥', 'Master Data Siswa', 'Kelola NISN, nama, tingkat kelas, dan rombel paralel (mis. 7A, 7B). Nilai diinput di menu Input Nilai.') +
     `<div class="adm-card adm-flex-between">
       <div class="adm-chip-row">
         <span class="adm-badge">Total: ${stats.totalStudents}</span>
         <span class="adm-chip-muted">Kelas 7: <b>${stats.studentsByClass['7']}</b></span>
         <span class="adm-chip-muted">Kelas 8: <b>${stats.studentsByClass['8']}</b></span>
         <span class="adm-chip-muted">Kelas 9: <b>${stats.studentsByClass['9']}</b></span>
+        ${rombelChips}
       </div>
-      <button type="button" class="adm-btn ghost sm" onclick="window.app.downloadGradesCsv('filter', 75)">📥 Ekspor CSV</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="adm-btn ghost sm" onclick="window.app.openAdminTab('kelas')">🏷️ Atur Rombel</button>
+        <button type="button" class="adm-btn ghost sm" onclick="window.app.downloadGradesCsv('filter', 75)">📥 Ekspor CSV</button>
+      </div>
     </div>` +
     `<div class="adm-card"><h4>Tambah / Edit Data Siswa:</h4>
-      <div class="r3"><input class="adm-in" id="s-nisn" placeholder="NISN"><input class="adm-in" id="s-name" placeholder="Nama siswa"><select class="adm-in" id="s-cls">${clsOptions('7')}</select></div>
+      <div class="r3">
+        <div><label class="adm-lbl">NISN</label><input class="adm-in" id="s-nisn" placeholder="NISN"></div>
+        <div><label class="adm-lbl">Nama Siswa</label><input class="adm-in" id="s-name" placeholder="Nama lengkap siswa"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div><label class="adm-lbl">Tingkat</label><select class="adm-in" id="s-cls" onchange="window.app.onStudentClassChange('s-cls','s-rombel')">${clsOptions('7')}</select></div>
+          <div><label class="adm-lbl">Rombel / Paralel</label><select class="adm-in" id="s-rombel">${rombelSelectOptions('7', defRombel7)}</select></div>
+        </div>
+      </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" class="adm-btn green" id="s-btn" onclick="window.app.saveStudentForm()">+ Tambah Data Siswa</button>
         <button type="button" class="adm-btn ghost" onclick="window.app.clearStudentForm()">Kosongkan</button>
       </div>
     </div>` +
     `<div class="adm-card"><h4>Tempel banyak siswa sekaligus</h4>
-      <p style="margin:0 0 10px;color:#94a3b8;font-size:13px">Satu siswa per baris, format: <b>NISN, Nama</b></p>
-      <div class="r3"><select class="adm-in" id="bulk-cls">${clsOptions('7')}</select></div>
-      <textarea class="adm-in" id="bulk-txt" rows="4" placeholder="12345, Fulan Ahmad&#10;12346, Aisyah Humaira"></textarea>
+      <p style="margin:0 0 10px;color:#94a3b8;font-size:13px">Satu siswa per baris, format: <b>NISN, Nama</b> (pakai rombel terpilih di bawah) atau <b>NISN, Nama, A</b></p>
+      <div class="r3">
+        <div><label class="adm-lbl">Tingkat Kelas</label><select class="adm-in" id="bulk-cls" onchange="window.app.onStudentClassChange('bulk-cls','bulk-rombel')">${clsOptions('7')}</select></div>
+        <div><label class="adm-lbl">Masuk ke Rombel</label><select class="adm-in" id="bulk-rombel">${rombelSelectOptions('7', defRombel7)}</select></div>
+      </div>
+      <textarea class="adm-in" id="bulk-txt" rows="4" placeholder="12345, Fulan Ahmad&#10;12346, Aisyah Humaira&#10;12347, Bilal Karim, B"></textarea>
       <div style="margin-top:12px"><button type="button" class="adm-btn" onclick="window.app.bulkStudents()">Tambahkan Semua</button></div>
     </div>` +
     `<div class="adm-card" style="padding:0;overflow:hidden">
       <div style="padding:16px;display:flex;gap:10px;flex-wrap:wrap">
-        <select class="adm-in" style="width:auto" id="s-filter" onchange="window.app.setAdminSFilter(this.value)">${clsOptions(adminState.sFilter, true)}</select>
+        <select class="adm-in" style="width:auto" id="s-filter" onchange="window.app.setAdminSFilter(this.value)">${studentFilterOptions(adminState.sFilter, true)}</select>
         <input class="adm-in" style="flex:1;min-width:180px" id="s-search" placeholder="Cari nama / NISN…" oninput="window.app.renderStudentTable()">
       </div>
-      <div style="overflow-x:auto"><table class="adm-tbl"><thead><tr><th>NISN</th><th>Nama Siswa</th><th>Kelas</th><th>Nilai</th><th>Aksi</th></tr></thead><tbody id="s-tbody"></tbody></table></div>
+      <div style="overflow-x:auto"><table class="adm-tbl"><thead><tr><th>NISN</th><th>Nama Siswa</th><th>Kelas / Rombel</th><th>Nilai</th><th>Aksi</th></tr></thead><tbody id="s-tbody"></tbody></table></div>
     </div>`
   );
 };
 PAGE_INIT.siswa = () => renderStudentTable();
+
+export function onStudentClassChange(clsId, rombelId, selectedRombel = '') {
+  const clsEl = $(clsId);
+  const romEl = $(rombelId);
+  if (!clsEl || !romEl) return;
+  const c = clsEl.value;
+  const def = selectedRombel || getRombelListForClass(config, c)[0] || '';
+  romEl.innerHTML = rombelSelectOptions(c, def);
+}
 
 export function setAdminSFilter(v) {
   adminState.sFilter = v;
@@ -781,8 +903,13 @@ export function renderStudentTable() {
   const q = ($('s-search')?.value || '').toLowerCase();
   const f = adminState.sFilter;
   const rows = Object.values(authState.adminStudents)
-    .filter(s => (f === 'all' || String(s.cls) === f) && (!q || s.name.toLowerCase().includes(q) || s.nisn.includes(q)))
-    .sort((a, b) => String(a.cls).localeCompare(String(b.cls)) || a.name.localeCompare(b.name));
+    .filter(s => matchesClassFilter(s, f) && (!q || s.name.toLowerCase().includes(q) || s.nisn.includes(q)))
+    .sort(
+      (a, b) =>
+        String(a.cls).localeCompare(String(b.cls)) ||
+        normalizeRombel(a.rombel, a.cls).localeCompare(normalizeRombel(b.rombel, b.cls)) ||
+        a.name.localeCompare(b.name)
+    );
   tbody.innerHTML = rows.length
     ? rows
         .map(s => {
@@ -790,7 +917,7 @@ export function renderStudentTable() {
           return `<tr>
               <td class="k">${esc(s.nisn)}</td>
               <td>${esc(s.name)}</td>
-              <td>Kelas ${esc(s.cls)}</td>
+              <td><b>${esc(formatStudentClassLabel(s.cls, s.rombel))}</b></td>
               <td>${ev.count ? `${ev.avg.toFixed(1)} (${ev.count}x)` : '<span style="color:#94a3b8">-</span>'}</td>
               <td>
                 <button type="button" class="lnk y" onclick="window.app.editStudent('${esc(s.nisn)}')">Edit</button>
@@ -807,6 +934,9 @@ export function clearStudentForm() {
   $('s-nisn').value = '';
   $('s-name').value = '';
   $('s-nisn').readOnly = false;
+  const c = $('s-cls')?.value || '7';
+  const romEl = $('s-rombel');
+  if (romEl) romEl.innerHTML = rombelSelectOptions(c, getRombelListForClass(config, c)[0] || '');
   $('s-btn').textContent = '+ Tambah Data Siswa';
 }
 
@@ -817,6 +947,9 @@ export function editStudent(n) {
   $('s-nisn').readOnly = true;
   $('s-name').value = s.name;
   $('s-cls').value = s.cls;
+  if ($('s-rombel')) {
+    $('s-rombel').innerHTML = rombelSelectOptions(s.cls, normalizeRombel(s.rombel, s.cls));
+  }
   $('s-btn').textContent = 'Simpan Perubahan';
   $('s-name').focus();
 }
@@ -825,12 +958,13 @@ export async function saveStudentForm() {
   const nisn = sanitizeNisn($('s-nisn').value);
   const name = $('s-name').value.trim();
   const cls = $('s-cls').value;
+  const rombel = normalizeRombel($('s-rombel')?.value || '', cls);
   if (!nisn || !name) {
     toast('Lengkapi NISN dan nama dulu', 'err');
     return;
   }
   const old = authState.adminStudents[nisn];
-  const st = { nisn, name, cls, nilai: old ? old.nilai || [] : [] };
+  const st = { nisn, name, cls, rombel, nilai: old ? old.nilai || [] : [] };
   try {
     await DB.saveStudent(st);
     authState.adminStudents[nisn] = st;
@@ -845,19 +979,21 @@ export async function saveStudentForm() {
 
 export async function bulkStudents() {
   const cls = $('bulk-cls').value;
-  const lines = $('bulk-txt').value.split('\n').map(l => l.trim()).filter(Boolean);
+  const defaultRombel = normalizeRombel($('bulk-rombel')?.value || '', cls);
+  const parsed = parseBulkStudentsText($('bulk-txt').value, cls, defaultRombel);
   let ok = 0;
   try {
-    for (const l of lines) {
-      const i = l.search(/[,;\t]/);
-      if (i < 0) continue;
-      const nisn = sanitizeNisn(l.slice(0, i));
-      const name = l.slice(i + 1).trim();
-      if (!nisn || !name) continue;
-      const old = authState.adminStudents[nisn];
-      const st = { nisn, name, cls, nilai: old ? old.nilai || [] : [] };
+    for (const item of parsed) {
+      const old = authState.adminStudents[item.nisn];
+      const st = {
+        nisn: item.nisn,
+        name: item.name,
+        cls: item.cls,
+        rombel: item.rombel,
+        nilai: old ? old.nilai || [] : []
+      };
       await DB.saveStudent(st);
-      authState.adminStudents[nisn] = st;
+      authState.adminStudents[item.nisn] = st;
       ok++;
     }
     toast(ok + ' siswa berhasil ditambahkan', ok ? 'ok' : '');
@@ -883,20 +1019,20 @@ export async function delStudent(n) {
   }
 }
 
-/* ---- 8. Input Nilai (Satuan & Massal Sekelas) ---- */
+/* ---- 8. Input Nilai (Satuan & Massal Sekelas / Per Rombel) ---- */
 PAGES.nilai = async () => {
   await loadAdminStudents();
   const mode = adminState.nMode === 'bulk' ? 'bulk' : 'single';
   return (
-    head('💯', 'Input Nilai Siswa', 'Pilih mode satuan untuk riwayat per santri, atau mode sekelas untuk mengisi satu tugas/ulangan sekaligus.') +
+    head('💯', 'Input Nilai Siswa', 'Pilih kelas atau rombel (mis. Kelas 7A / 7B) lalu isi nilai satuan atau seluruh kelas sekaligus.') +
     `<div class="adm-card adm-flex-between">
       <div class="adm-seg">
         <button type="button" class="${mode === 'single' ? 'on' : ''}" onclick="window.app.setAdminNMode('single')">Mode Satuan</button>
         <button type="button" class="${mode === 'bulk' ? 'on' : ''}" onclick="window.app.setAdminNMode('bulk')">Mode Input Sekelas</button>
       </div>
       <div style="display:flex;gap:10px;align-items:center">
-        <label class="adm-lbl" style="margin:0">Kelas</label>
-        <select class="adm-in" style="width:auto" id="n-cls" onchange="window.app.setAdminNCls(this.value)">${clsOptions(adminState.nCls)}</select>
+        <label class="adm-lbl" style="margin:0">Kelas / Rombel</label>
+        <select class="adm-in" style="width:auto" id="n-cls" onchange="window.app.setAdminNCls(this.value)">${studentFilterOptions(adminState.nCls, false)}</select>
       </div>
     </div>` +
     (mode === 'single'
@@ -931,13 +1067,18 @@ export function renderBulkNilai() {
   const wrap = $('n-bulk-wrap');
   if (!wrap) return;
   const c = adminState.nCls;
+  const clsLabel = formatClassFilterTitle(c);
   const list = Object.values(authState.adminStudents)
-    .filter(s => String(s.cls) === String(c))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .filter(s => matchesClassFilter(s, c))
+    .sort(
+      (a, b) =>
+        normalizeRombel(a.rombel, a.cls).localeCompare(normalizeRombel(b.rombel, b.cls)) ||
+        a.name.localeCompare(b.name)
+    );
 
   wrap.innerHTML =
     `<div class="adm-card">
-      <h4>Input Nilai Sekelas — Kelas ${esc(c)}</h4>
+      <h4>Input Nilai Sekelas — ${esc(clsLabel)}</h4>
       <div class="r3">
         <div style="grid-column:span 2"><label class="adm-lbl">Keterangan Penilaian (berlaku untuk semua baris terisi)</label><input class="adm-in" id="nb-ket" placeholder="Contoh: Kuis Mufrodat Bab 1 / UTS Ganjil"></div>
         <div><label class="adm-lbl">Tanggal</label><input type="date" class="adm-in" id="nb-tgl" value="${today()}"></div>
@@ -945,7 +1086,7 @@ export function renderBulkNilai() {
       ${
         list.length
           ? `<div style="overflow-x:auto"><table class="adm-tbl adm-bulk-tbl">
-              <thead><tr><th>NISN</th><th>Nama Santri</th><th>Rata-rata</th><th>Nilai Baru (0–100)</th></tr></thead>
+              <thead><tr><th>NISN</th><th>Nama Santri</th><th>Kelas</th><th>Rata-rata</th><th>Nilai Baru (0–100)</th></tr></thead>
               <tbody>
                 ${list
                   .map(s => {
@@ -953,6 +1094,7 @@ export function renderBulkNilai() {
                     return `<tr>
                       <td class="k">${esc(s.nisn)}</td>
                       <td><b>${esc(s.name)}</b></td>
+                      <td>${esc(formatStudentClassLabel(s.cls, s.rombel))}</td>
                       <td>${ev.count ? `${ev.avg.toFixed(1)} (${ev.count}x)` : '<span style="color:#94a3b8">-</span>'}</td>
                       <td style="width:140px"><input type="number" min="0" max="100" class="adm-in" data-bulk-nisn="${esc(s.nisn)}" data-bulk-name="${esc(s.name)}" placeholder="Kosong = lewati"></td>
                     </tr>`;
@@ -964,7 +1106,7 @@ export function renderBulkNilai() {
               <span style="font-size:12.5px;color:#94a3b8">Kosongkan kolom nilai bagi santri yang tidak ikut ujian/tugas.</span>
               <button type="button" class="adm-btn green" onclick="window.app.saveBulkGrades()">Simpan Semua Nilai Terisi</button>
             </div>`
-          : '<p style="color:#94a3b8;margin:8px 0 0">Belum ada santri terdaftar di Kelas ' + esc(c) + '. Tambahkan dulu lewat menu Data Siswa.</p>'
+          : '<p style="color:#94a3b8;margin:8px 0 0">Belum ada santri terdaftar di ' + esc(clsLabel) + '. Tambahkan dulu lewat menu Data Siswa.</p>'
       }
     </div>`;
 }
@@ -1004,14 +1146,18 @@ export function renderNilai() {
   const q = ($('n-search')?.value || '').toLowerCase();
   const c = adminState.nCls;
   const list = Object.values(authState.adminStudents)
-    .filter(s => String(s.cls) === c && (!q || s.name.toLowerCase().includes(q) || s.nisn.includes(q)))
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .filter(s => matchesClassFilter(s, c) && (!q || s.name.toLowerCase().includes(q) || s.nisn.includes(q)))
+    .sort(
+      (a, b) =>
+        normalizeRombel(a.rombel, a.cls).localeCompare(normalizeRombel(b.rombel, b.cls)) ||
+        a.name.localeCompare(b.name)
+    )
     .slice(0, 60);
   resEl.innerHTML = list.length
     ? list
         .map(
           s =>
-            `<button type="button" class="${adminState.nSel === s.nisn ? 'on' : ''}" onclick="window.app.selNilai('${esc(s.nisn)}')">${esc(s.name)}<small>${esc(s.nisn)}</small></button>`
+            `<button type="button" class="${adminState.nSel === s.nisn ? 'on' : ''}" onclick="window.app.selNilai('${esc(s.nisn)}')">${esc(s.name)}<small>${esc(s.nisn)} · ${esc(formatStudentClassLabel(s.cls, s.rombel))}</small></button>`
         )
         .join('')
     : '<span style="color:#94a3b8;font-size:13px">Tidak ada siswa. Tambahkan dulu di menu Data Siswa.</span>';
@@ -1038,7 +1184,7 @@ export function renderNilaiDetail() {
   const items = st.nilai || [];
   const avg = items.length ? items.reduce((s, x) => s + num(x.val), 0) / items.length : 0;
   d.innerHTML =
-    `<div class="adm-card"><h4>${esc(st.name)} <span style="color:#94a3b8;font-weight:600">· NISN ${esc(st.nisn)} · Kelas ${esc(st.cls)}</span></h4>
+    `<div class="adm-card"><h4>${esc(st.name)} <span style="color:#94a3b8;font-weight:600">· NISN ${esc(st.nisn)} · ${esc(formatStudentClassLabel(st.cls, st.rombel))}</span></h4>
       <div class="r3">
         <div><label class="adm-lbl">Nilai (0–100)</label><input type="number" min="0" max="100" class="adm-in" id="v-val" placeholder="85"></div>
         <div style="grid-column:span 2"><label class="adm-lbl">Keterangan</label><input class="adm-in" id="v-ket" placeholder="Contoh: Tugas mufrodat Bab 1"></div>
@@ -1542,9 +1688,9 @@ export function delVideo(i) {
 PAGES.evaluasi = async () => {
   await loadAdminStudents();
   return (
-    head('📈', 'Rekap KKM & Analisis Kelas', 'Rekap otomatis ketuntasan santri berdasarkan KKM kelas dan ekspor laporan siap cetak (CSV/Excel).') +
+    head('📈', 'Rekap KKM & Analisis Kelas', 'Rekap otomatis ketuntasan santri per kelas atau per rombel (7A, 7B, dst.) dan ekspor laporan CSV/Excel.') +
     `<div class="adm-card"><div class="r3" style="margin-bottom:0;align-items:end">
-      <div><label class="adm-lbl">Kelas</label><select class="adm-in" id="e-cls" onchange="window.app.renderEvaluasi()">${clsOptions('7')}</select></div>
+      <div><label class="adm-lbl">Kelas / Rombel</label><select class="adm-in" id="e-cls" onchange="window.app.renderEvaluasi()">${studentFilterOptions('7', true)}</select></div>
       <div><label class="adm-lbl">Filter Bulan (opsional)</label><input type="month" class="adm-in" id="e-bln" value="" onchange="window.app.renderEvaluasi()"></div>
       <div><label class="adm-lbl">Nilai KKM</label><input type="number" class="adm-in" id="e-kkm" value="75" min="1" max="100" oninput="window.app.renderEvaluasi()"></div>
       <div><button type="button" class="adm-btn green" style="width:100%;justify-content:center" onclick="window.app.downloadGradesCsv()">📥 Unduh Rekap CSV</button></div>
@@ -1557,7 +1703,8 @@ export function downloadGradesCsv(clsOverride, kkmOverride) {
   const cls = clsOverride === 'filter' ? adminState.sFilter || 'all' : clsOverride || $('e-cls')?.value || 'all';
   const kkm = kkmOverride || num($('e-kkm')?.value) || 75;
   const csv = buildClassGradesCsv(authState.adminStudents, cls, kkm);
-  const label = cls === 'all' ? 'semua-kelas' : `kelas-${cls}`;
+  const { cls: parsedCls, rombel } = parseClassFilterValue(cls);
+  const label = parsedCls === 'all' ? 'semua-kelas' : `kelas-${parsedCls}${rombel ? rombel.toLowerCase().replace(/[^a-z0-9]/g, '') : ''}`;
   downloadTextFile(`rekap-nilai-${label}-${today()}.csv`, '\uFEFF' + csv, 'text/csv;charset=utf-8;');
   toast('File CSV rekap nilai diunduh', 'ok');
 }
@@ -1566,6 +1713,7 @@ export function renderEvaluasi() {
   const out = $('e-out');
   if (!out) return;
   const c = $('e-cls').value;
+  const clsLabel = formatClassFilterTitle(c);
   const bln = $('e-bln').value;
   const kkm = Math.max(1, num($('e-kkm').value) || 75);
   const { rows, scoredCount, belowCount, classAvg, highest } = computeClassEval(
@@ -1581,8 +1729,8 @@ export function renderEvaluasi() {
 
   out.innerHTML =
     `<div class="kpi">
-      <div><b>${rows.length}</b><span>Total Santri Kelas ${esc(c)}</span></div>
-      <div><b>${scoredCount ? classAvg.toFixed(1) : '-'}</b><span>Rata-rata Kelas</span></div>
+      <div><b>${rows.length}</b><span>Total Santri (${esc(clsLabel)})</span></div>
+      <div><b>${scoredCount ? classAvg.toFixed(1) : '-'}</b><span>Rata-rata</span></div>
       <div><b>${scoredCount ? passedPct + '%' : '-'}</b><span>Tuntas KKM (${passedList.length}/${scoredCount})</span></div>
       <div><b>${belowCount}</b><span>Perlu Pengayaan (&lt; ${kkm})</span></div>
     </div>` +
@@ -1590,22 +1738,22 @@ export function renderEvaluasi() {
       <div class="adm-card" style="margin-bottom:0">
         <h4>✅ Santri Tuntas KKM (${passedList.length})</h4>
         <div class="adm-chip-row">
-          ${passedList.length ? passedList.map(r => `<span class="adm-chip-ok">${esc(r.name)} · ${r.avg.toFixed(1)}</span>`).join('') : '<span style="color:#94a3b8;font-size:13px">Belum ada data tuntas.</span>'}
+          ${passedList.length ? passedList.map(r => `<span class="adm-chip-ok">${esc(r.name)} (${esc(formatStudentClassLabel(r.cls, r.rombel))}) · ${r.avg.toFixed(1)}</span>`).join('') : '<span style="color:#94a3b8;font-size:13px">Belum ada data tuntas.</span>'}
         </div>
       </div>
       <div class="adm-card" style="margin-bottom:0">
         <h4>⚠️ Perlu Pengayaan (${remedialList.length})</h4>
         <div class="adm-chip-row">
-          ${remedialList.length ? remedialList.map(r => `<span class="adm-chip-warn">${esc(r.name)} · ${r.avg.toFixed(1)}</span>`).join('') : '<span style="color:#94a3b8;font-size:13px">Tidak ada santri di bawah KKM.</span>'}
+          ${remedialList.length ? remedialList.map(r => `<span class="adm-chip-warn">${esc(r.name)} (${esc(formatStudentClassLabel(r.cls, r.rombel))}) · ${r.avg.toFixed(1)}</span>`).join('') : '<span style="color:#94a3b8;font-size:13px">Tidak ada santri di bawah KKM.</span>'}
         </div>
       </div>
     </div>` +
-    `<div class="adm-card" style="padding:0;overflow:hidden"><div style="overflow-x:auto"><table class="adm-tbl"><thead><tr><th>Nama Santri</th><th>Jumlah Nilai</th><th>Rata-rata</th><th>Status KKM</th></tr></thead><tbody>
+    `<div class="adm-card" style="padding:0;overflow:hidden"><div style="overflow-x:auto"><table class="adm-tbl"><thead><tr><th>Nama Santri</th><th>Kelas / Rombel</th><th>Jumlah Nilai</th><th>Rata-rata</th><th>Status KKM</th></tr></thead><tbody>
     ${
       rows
         .map(
           r =>
-            `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td class="k">${r.avg === null ? '-' : r.avg.toFixed(1)}</td><td>${
+            `<tr><td>${esc(r.name)}</td><td>${esc(formatStudentClassLabel(r.cls, r.rombel))}</td><td>${r.n}</td><td class="k">${r.avg === null ? '-' : r.avg.toFixed(1)}</td><td>${
               r.avg === null
                 ? '<span style="color:#94a3b8">Belum ada nilai</span>'
                 : r.avg >= kkm
@@ -1613,8 +1761,8 @@ export function renderEvaluasi() {
                 : '<span style="color:#fda4af;font-weight:700">Perlu Pengayaan</span>'
             }</td></tr>`
         )
-        .join('') || '<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:24px">Belum ada data siswa untuk kelas ini.</td></tr>'
-    }</tbody></table></div>${highest ? `<div style="padding:12px 16px;font-size:12.5px;color:#94a3b8;border-top:1px solid #1b2744">Nilai rata-rata tertinggi di kelas ini: <b style="color:#fbbf24">${highest.toFixed(1)}</b></div>` : ''}</div>`;
+        .join('') || '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:24px">Belum ada data siswa untuk kelas ini.</td></tr>'
+    }</tbody></table></div>${highest ? `<div style="padding:12px 16px;font-size:12.5px;color:#94a3b8;border-top:1px solid #1b2744">Nilai rata-rata tertinggi: <b style="color:#fbbf24">${highest.toFixed(1)}</b></div>` : ''}</div>`;
 }
 
 /* ---- 14. Kelola Akses Gmail (Khusus Pemilik Penuh) ---- */

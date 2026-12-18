@@ -1207,8 +1207,8 @@
         <button type="button" class="btn hidden" id="acc-modal-admin-btn" style="width:100%" onclick="window.app.closeModal('modal-account');window.app.tryOpenAdmin()">
           <i class="fas fa-sliders" aria-hidden="true"></i> Buka Dapur Admin
         </button>
-        <button type="button" class="btn-back" style="width:100%;justify-content:center;color:#dc2626" onclick="window.app.handleGoogleLogout()">
-          <i class="fas fa-right-from-bracket" aria-hidden="true"></i> Ganti Akun / Keluar Google
+        <button type="button" class="btn-back" id="acc-modal-logout-btn" style="width:100%;justify-content:center;color:#dc2626" onclick="window.app.handleAccountSwitchOrLogout()">
+          <i class="fas fa-right-from-bracket" aria-hidden="true"></i> <span id="acc-modal-logout-lbl">Ganti Akun / Keluar Google</span>
         </button>
       </div>
     </div>
@@ -1221,15 +1221,15 @@
       </div>
       <h3 style="margin:0 0 6px">Fitur Khusus Akun Berizin</h3>
       <p id="access-locked-msg" style="font-size:13px;color:var(--muted);line-height:1.6;margin:0 0 14px">
-        Akun Gmail Anda saat ini berada dalam <b>Mode Penjelajah Gratis</b>. Anda bebas mencoba Ruang Kelas, Mufrodat, Bioskop, Roda Acak, dan Arena Game dengan materi contoh, namun tidak dapat menambah, mengubah, atau menghapus data.
+        Anda saat ini berada dalam <b>Mode Penjelajah Gratis</b>. Anda bebas mencoba Ruang Kelas, Mufrodat, Bioskop, Roda Acak, dan Arena Game dengan materi contoh, namun tidak dapat menambah, mengubah, atau menghapus data.
       </p>
-      <div style="font-size:12px;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink);margin-bottom:16px;text-align:left">
+      <div id="access-locked-hint-box" style="font-size:12px;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink);margin-bottom:16px;text-align:left">
         <b>Ingin mengelola sekolah sendiri?</b><br>
         Minta Pemilik Utama mendaftarkan alamat Gmail Anda (<span id="access-locked-email" style="font-weight:700"></span>) sebagai <b>Akun Berizin</b>, atau masuk ulang memakai Gmail yang sudah terdaftar.
       </div>
       <div style="display:flex;gap:8px">
         <button type="button" class="btn-back" style="flex:1;justify-content:center" onclick="window.app.closeModal('modal-access-locked')">Tutup</button>
-        <button type="button" class="btn" style="flex:1" onclick="window.app.closeModal('modal-access-locked');window.app.handleGoogleLogout()">Ganti Gmail</button>
+        <button type="button" class="btn" id="access-locked-switch-btn" style="flex:1" onclick="window.app.closeModal('modal-access-locked');window.app.handleAccountSwitchOrLogout()">Ganti Gmail</button>
       </div>
     </div>
   </div>
@@ -1350,64 +1350,78 @@
     </div>
   </div>
 
-  <!-- ================= MANDATORY GOOGLE LOGIN GATE ================= -->
+  <!-- ================= 2-OPTION ENTRY GATE ================= -->
   <div id="auth-gate" class="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
     <div class="auth-gate-card">
       <div class="auth-gate-brand">
         <img src="/assets/images/emblem_baitul_arabiyyah_1795742422314.jpg" alt="Logo Baitul Arabiyyah" referrerpolicy="no-referrer">
         <div class="welcome-ar-hero" style="margin:6px 0 2px;font-size:1.35rem;color:#d97706">أَهْلاً وَسَهْلاً فِي بَيْتِ العَرَبِيَّةِ</div>
         <h2 id="auth-gate-title">Baitul 'Arabiyyah MIMHa</h2>
-        <p>Masuk wajib menggunakan akun <b>Google (Gmail)</b> untuk mengakses ruang belajar dan menyesuaikan hak akses Anda.</p>
+        <p>Pilih cara masuk: gunakan <b>Google (Gmail)</b> untuk Pemilik Penuh &amp; Akun Berizin, atau <b>masuk langsung</b> sebagai Penjelajah Gratis.</p>
       </div>
 
       <div id="auth-gate-loading" class="auth-gate-loading">
         <i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i>
-        <span>Memeriksa sesi akun Google Anda…</span>
+        <span>Menyiapkan halaman masuk…</span>
       </div>
 
       <div id="auth-gate-actions" class="hidden">
-        <button type="button" id="btn-google-signin" class="btn-google-signin" onclick="window.app.handleGoogleLogin()">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
-            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
-            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
-          </svg>
-          <span>
-            <span id="btn-google-signin-lbl">Masuk dengan Google (Gmail)</span>
-          </span>
-        </button>
+        <div class="auth-option-block">
+          <div class="auth-option-kicker">Opsi 1 · Pemilik Penuh &amp; Akun Berizin</div>
+          <button type="button" id="btn-google-signin" class="btn-google-signin" onclick="window.app.handleGoogleLogin()">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+            </svg>
+            <span>
+              <span id="btn-google-signin-lbl">Masuk dengan Google (Gmail)</span>
+            </span>
+          </button>
 
-        <div id="auth-gate-msg" class="auth-gate-msg hidden" role="alert"></div>
+          <div id="auth-gate-msg" class="auth-gate-msg hidden" role="alert"></div>
 
-        <div id="auth-gate-help" class="auth-gate-help hidden">
-          <p id="auth-gate-help-txt"></p>
-          <a id="btn-open-full-tab" class="btn-open-full-tab hidden" href="#" target="_blank" rel="noopener noreferrer">
-            <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
-            <span>Buka di Tab Browser Penuh</span>
-          </a>
+          <div id="auth-gate-help" class="auth-gate-help hidden">
+            <p id="auth-gate-help-txt"></p>
+            <a id="btn-open-full-tab" class="btn-open-full-tab hidden" href="#" target="_blank" rel="noopener noreferrer">
+              <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+              <span>Buka di Tab Browser Penuh</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="auth-divider" aria-hidden="true"><span>atau</span></div>
+
+        <div class="auth-option-block is-guest">
+          <div class="auth-option-kicker is-guest">Opsi 2 · Tanpa Gmail (Mode Contoh)</div>
+          <button type="button" id="btn-guest-explorer" class="btn-guest-explorer" onclick="window.app.enterDirectGuest()">
+            <i class="fas fa-compass" aria-hidden="true"></i>
+            <span>Masuk Langsung (Penjelajah Gratis)</span>
+          </button>
+          <p class="auth-guest-note">Bebas mencoba seluruh ruang kelas, mufrodat, game, dan studio contoh tanpa login Gmail (hanya baca).</p>
         </div>
 
         <div class="auth-tier-list">
           <div class="auth-tier-item">
             <span class="tier-ico" aria-hidden="true">👑</span>
             <div>
-              <strong>1. Pemilik Penuh (Full Admin)</strong>
+              <strong>1. Pemilik Penuh (Pakai Gmail)</strong>
               <small>Akses penuh semua fitur, ekspor paket, dan kelola daftar Gmail berizin.</small>
             </div>
           </div>
           <div class="auth-tier-item">
             <span class="tier-ico" aria-hidden="true">🏫</span>
             <div>
-              <strong>2. Akun Berizin (Terdaftar Admin)</strong>
+              <strong>2. Akun Berizin (Pakai Gmail Terdaftar)</strong>
               <small>Kelola kelas, materi, siswa &amp; nilai sekolah tanpa ekspor paket atau kelola Gmail lain.</small>
             </div>
           </div>
           <div class="auth-tier-item">
             <span class="tier-ico" aria-hidden="true">🌿</span>
             <div>
-              <strong>3. Penjelajah Gratis (Gmail Umum)</strong>
-              <small>Bebas menjelajah dan mencoba materi contoh yang ada tanpa menambah atau mengubah data.</small>
+              <strong>3. Penjelajah Gratis (Langsung Tanpa Gmail)</strong>
+              <small>Coba seluruh materi contoh bawaan tanpa login dan tanpa mengubah data.</small>
             </div>
           </div>
         </div>

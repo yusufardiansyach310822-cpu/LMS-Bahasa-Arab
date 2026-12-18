@@ -76,6 +76,11 @@ export const DEFAULT_CONFIG = {
     '8': 'Bilal, Siti, Hasan, Husain',
     '9': 'Umar, Khadijah, Fathimah'
   },
+  rombelOptions: {
+    '7': ['A', 'B'],
+    '8': ['A', 'B'],
+    '9': ['A', 'B']
+  },
   videos: [
     {
       title: 'Kartun Belajar Mufrodat',
@@ -613,6 +618,82 @@ export function computeWheelTarget(currentRot, winnerIdx, totalSlices, extraSpin
   return currentRot + ((target - cur) + 360) % 360 + 360 * extraSpins;
 }
 
+export function normalizeRombel(raw, cls = '') {
+  let s = String(raw || '').trim().toUpperCase();
+  if (!s) return '';
+  s = s.replace(/^KELAS\s+/i, '').trim();
+  const c = String(cls || '').trim();
+  if (c && s.startsWith(c) && s.length > c.length) {
+    s = s.slice(c.length).replace(/^[\s\-_.]+/, '');
+  } else if (/^[789][A-Z0-9\s\-_]+$/i.test(s) && !c) {
+    s = s.slice(1).replace(/^[\s\-_.]+/, '');
+  }
+  return s.replace(/[^A-Z0-9\- ]/g, '').trim().slice(0, 16);
+}
+
+export function getRombelListForClass(configObj, cls) {
+  const c = ['7', '8', '9'].includes(String(cls)) ? String(cls) : '7';
+  const raw = configObj?.rombelOptions?.[c];
+  const arr = Array.isArray(raw) ? raw : String(raw || 'A, B').split(/[,\n]/);
+  const out = [];
+  const seen = new Set();
+  for (const item of arr) {
+    const clean = normalizeRombel(item, c);
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+export function parseClassFilterValue(val) {
+  const raw = String(val || 'all').trim();
+  if (!raw || raw === 'all') return { cls: 'all', rombel: '' };
+  if (raw.includes('|')) {
+    const [clsPart, romPart] = raw.split('|');
+    const cls = ['7', '8', '9'].includes(clsPart) ? clsPart : 'all';
+    return { cls, rombel: normalizeRombel(romPart, cls) };
+  }
+  if (/^([789])([A-Za-z][A-Za-z0-9\-]*)$/.test(raw)) {
+    const [, c, r] = raw.match(/^([789])([A-Za-z][A-Za-z0-9\-]*)$/);
+    return { cls: c, rombel: normalizeRombel(r, c) };
+  }
+  return { cls: ['7', '8', '9'].includes(raw) ? raw : 'all', rombel: '' };
+}
+
+export function matchesClassFilter(student, filterVal) {
+  if (!student) return false;
+  const { cls, rombel } = parseClassFilterValue(filterVal);
+  if (cls === 'all') return true;
+  if (String(student.cls) !== String(cls)) return false;
+  if (!rombel) return true;
+  return normalizeRombel(student.rombel, cls) === rombel;
+}
+
+export function formatStudentClassLabel(cls, rombel = '') {
+  const c = ['7', '8', '9'].includes(String(cls)) ? String(cls) : '7';
+  const r = normalizeRombel(rombel, c);
+  return r ? `Kelas ${c}${r}` : `Kelas ${c}`;
+}
+
+export function parseBulkStudentsText(rawText, defaultCls = '7', defaultRombel = '') {
+  const c = ['7', '8', '9'].includes(String(defaultCls)) ? String(defaultCls) : '7';
+  const baseRom = normalizeRombel(defaultRombel, c);
+  const out = [];
+  const lines = String(rawText || '').split('\n').map(l => l.trim()).filter(Boolean);
+  for (const line of lines) {
+    const parts = line.split(/[,;\t]/).map(p => p.trim());
+    if (parts.length < 2) continue;
+    const nisn = sanitizeNisn(parts[0]);
+    const name = String(parts[1] || '').trim().slice(0, 120);
+    const rombel = parts[2] !== undefined ? normalizeRombel(parts[2], c) : baseRom;
+    if (!nisn || !name) continue;
+    out.push({ nisn, name, cls: c, rombel });
+  }
+  return out;
+}
+
 export function computeStudentStats(student) {
   const items = Array.isArray(student?.nilai) ? student.nilai : [];
   if (!items.length) return { count: 0, avg: 0 };
@@ -622,11 +703,11 @@ export function computeStudentStats(student) {
 
 export function computeClassEval(studentsMap, cls, monthPrefix, kkm) {
   const rows = Object.values(studentsMap || {})
-    .filter(s => String(s.cls) === String(cls))
+    .filter(s => matchesClassFilter(s, cls))
     .map(s => {
       const filtered = (s.nilai || []).filter(x => !monthPrefix || String(x.tgl || '').startsWith(monthPrefix));
       const avg = filtered.length ? filtered.reduce((a, x) => a + num(x.val), 0) / filtered.length : null;
-      return { name: s.name, n: filtered.length, avg };
+      return { name: s.name, cls: s.cls, rombel: normalizeRombel(s.rombel, s.cls), n: filtered.length, avg };
     })
     .sort((a, b) => (b.avg === null) - (a.avg === null) || (b.avg || 0) - (a.avg || 0));
 
@@ -1815,11 +1896,19 @@ export function computeAdminOverviewStats(configObj, studentsMap) {
   const cfg = configObj || DEFAULT_CONFIG;
   const students = Object.values(studentsMap || {});
   const studentsByClass = { '7': 0, '8': 0, '9': 0 };
+  const studentsByRombel = {};
   let totalScoresLogged = 0;
 
   for (const s of students) {
     const c = String(s?.cls || '');
-    if (c === '7' || c === '8' || c === '9') studentsByClass[c] += 1;
+    if (c === '7' || c === '8' || c === '9') {
+      studentsByClass[c] += 1;
+      const rom = normalizeRombel(s?.rombel, c);
+      if (rom) {
+        const key = `${c}${rom}`;
+        studentsByRombel[key] = (studentsByRombel[key] || 0) + 1;
+      }
+    }
     totalScoresLogged += Array.isArray(s?.nilai) ? s.nilai.length : 0;
   }
 
@@ -1836,6 +1925,7 @@ export function computeAdminOverviewStats(configObj, studentsMap) {
   return {
     totalStudents: students.length,
     studentsByClass,
+    studentsByRombel,
     totalBabs,
     totalMeetings,
     totalMufrodat: Array.isArray(cfg?.mufrodat) ? cfg.mufrodat.length : 0,
@@ -1856,8 +1946,13 @@ function escapeCsvCell(value) {
 export function buildClassGradesCsv(studentsMap, cls = 'all', kkm = 75) {
   const safeKkm = Math.max(1, Number(kkm) || 75);
   const rows = Object.values(studentsMap || {})
-    .filter(s => s && (cls === 'all' || String(s.cls) === String(cls)))
-    .sort((a, b) => String(a.cls).localeCompare(String(b.cls)) || String(a.name || '').localeCompare(String(b.name || '')));
+    .filter(s => s && matchesClassFilter(s, cls))
+    .sort(
+      (a, b) =>
+        String(a.cls).localeCompare(String(b.cls)) ||
+        normalizeRombel(a.rombel, a.cls).localeCompare(normalizeRombel(b.rombel, b.cls)) ||
+        String(a.name || '').localeCompare(String(b.name || ''))
+    );
 
   const header = ['NISN', 'Nama Siswa', 'Kelas', 'Jumlah Nilai', 'Rata-rata', 'Nilai Tertinggi', 'Status KKM', 'Riwayat Nilai'];
   const lines = [header.map(escapeCsvCell).join(',')];
@@ -1871,7 +1966,7 @@ export function buildClassGradesCsv(studentsMap, cls = 'all', kkm = 75) {
       [
         s.nisn || '',
         s.name || '',
-        'Kelas ' + (s.cls || ''),
+        formatStudentClassLabel(s.cls, s.rombel),
         evalRes.count,
         evalRes.count ? evalRes.avg.toFixed(1) : '-',
         evalRes.count ? evalRes.highest : '-',
@@ -1952,6 +2047,7 @@ export function validateBackupPayload(rawObj) {
       const nisn = sanitizeNisn(s.nisn || k);
       const name = String(s.name || '').trim();
       const cls = ['7', '8', '9'].includes(String(s.cls)) ? String(s.cls) : '7';
+      const rombel = normalizeRombel(s.rombel, cls);
       if (!nisn || !name) continue;
       const nilai = Array.isArray(s.nilai)
         ? s.nilai
@@ -1962,7 +2058,7 @@ export function validateBackupPayload(rawObj) {
               tgl: String(n.tgl || '').trim()
             }))
         : [];
-      cleanStudents[nisn] = { nisn, name, cls, nilai };
+      cleanStudents[nisn] = { nisn, name, cls, rombel, nilai };
     }
   }
   return {
@@ -2376,6 +2472,11 @@ export function prepareSiteConfigPayload(rawCfg, uid = '') {
     mufrodat: (merged.mufrodat || []).slice(0, 1500),
     bab: merged.bab,
     quizBank: (merged.quizBank || []).slice(0, 1500),
+    rombelOptions: {
+      '7': getRombelListForClass(merged, '7').slice(0, 12),
+      '8': getRombelListForClass(merged, '8').slice(0, 12),
+      '9': getRombelListForClass(merged, '9').slice(0, 12)
+    },
     updatedBy: String(uid || '').slice(0, 128)
   };
 }

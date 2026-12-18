@@ -26,6 +26,7 @@
         "mufrodat": { "type": "array" },
         "bab": { "type": "object" },
         "quizBank": { "type": "array" },
+        "rombelOptions": { "type": "object" },
         "updatedBy": { "type": "string", "maxLength": 128 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -39,6 +40,7 @@
         "nisn": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 120 },
         "cls": { "type": "string", "enum": ["7", "8", "9"] },
+        "rombel": { "type": "string", "maxLength": 16 },
         "nilai": { "type": "array" },
         "updatedBy": { "type": "string", "maxLength": 128 },
         "updatedAt": { "type": "string", "format": "date-time" }

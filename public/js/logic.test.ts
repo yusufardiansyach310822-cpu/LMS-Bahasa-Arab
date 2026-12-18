@@ -658,4 +658,70 @@ test('formatGoogleAuthError surfaces specific actionable messages and iframe tab
   assert.match(unknown.message, /\[auth\/custom-test\]/);
 });
 
+test('parallel classes (rombel) normalization, filtering, bulk import, evaluation, and config payload work accurately', async () => {
+  const {
+    normalizeRombel,
+    getRombelListForClass,
+    parseClassFilterValue,
+    matchesClassFilter,
+    formatStudentClassLabel,
+    parseBulkStudentsText,
+    computeClassEval,
+    computeAdminOverviewStats,
+    buildClassGradesCsv,
+    validateBackupPayload,
+    prepareSiteConfigPayload
+  } = await import('./logic.js');
+
+  assert.equal(normalizeRombel('7a', '7'), 'A');
+  assert.equal(normalizeRombel('Kelas 8B', '8'), 'B');
+  assert.equal(normalizeRombel('tahfidz-1', '9'), 'TAHFIDZ-1');
+
+  const rombels = getRombelListForClass({ rombelOptions: { '7': ['7A', 'B', 'A', 'C'] } }, '7');
+  assert.deepEqual(rombels, ['A', 'B', 'C']);
+
+  assert.deepEqual(parseClassFilterValue('7|B'), { cls: '7', rombel: 'B' });
+  assert.deepEqual(parseClassFilterValue('8C'), { cls: '8', rombel: 'C' });
+  assert.deepEqual(parseClassFilterValue('all'), { cls: 'all', rombel: '' });
+
+  const stuA = { nisn: '101', name: 'Zaid', cls: '7', rombel: 'A', nilai: [{ ket: 'UH', val: 90, tgl: '2026-12-01' }] };
+  const stuB = { nisn: '102', name: 'Umar', cls: '7', rombel: 'B', nilai: [{ ket: 'UH', val: 70, tgl: '2026-12-01' }] };
+  assert.equal(matchesClassFilter(stuA, '7|A'), true);
+  assert.equal(matchesClassFilter(stuA, '7|B'), false);
+  assert.equal(matchesClassFilter(stuB, '7'), true);
+  assert.equal(formatStudentClassLabel('7', 'A'), 'Kelas 7A');
+  assert.equal(formatStudentClassLabel('7', ''), 'Kelas 7');
+
+  const bulk = parseBulkStudentsText('1001, Aisyah\n1002, Bilal, 7B\n1003; Umar; C', '7', 'A');
+  assert.equal(bulk.length, 3);
+  assert.equal(bulk[0].rombel, 'A');
+  assert.equal(bulk[1].rombel, 'B');
+  assert.equal(bulk[2].rombel, 'C');
+
+  const map = { '101': stuA, '102': stuB };
+  const eval7B = computeClassEval(map, '7|B', '', 75);
+  assert.equal(eval7B.rows.length, 1);
+  assert.equal(eval7B.rows[0].name, 'Umar');
+  assert.equal(eval7B.belowCount, 1);
+
+  const overview = computeAdminOverviewStats(DEFAULT_CONFIG, map);
+  assert.equal(overview.studentsByClass['7'], 2);
+  assert.equal(overview.studentsByRombel['7A'], 1);
+  assert.equal(overview.studentsByRombel['7B'], 1);
+
+  const csv7A = buildClassGradesCsv(map, '7|A', 75);
+  assert.ok(csv7A.includes('101,Zaid,Kelas 7A'));
+  assert.ok(!csv7A.includes('Umar'));
+
+  const backup = validateBackupPayload({
+    students: { '101': { nisn: '101', name: 'Zaid', cls: '7', rombel: '7A', nilai: [] } }
+  });
+  assert.equal(backup.ok, true);
+  assert.equal(backup.students['101'].rombel, 'A');
+
+  const payload = prepareSiteConfigPayload({ rombelOptions: { '7': ['A', 'B', 'C'] } }, 'uid-1');
+  assert.deepEqual(payload.rombelOptions['7'], ['A', 'B', 'C']);
+});
+
+
 

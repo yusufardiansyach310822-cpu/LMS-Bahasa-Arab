@@ -5,6 +5,8 @@ import {
   USE_FB,
   closeModal,
   config,
+  enterDirectGuestMode,
+  exitDirectGuestMode,
   fb,
   initFirebase,
   openModal,
@@ -165,6 +167,7 @@ import {
   handleSchoolLogoUpload,
   importAdminBackup,
   moveAdminBanner,
+  onStudentClassChange,
   openAdminTab,
   openStudioFromAdmin,
   previewClassroomFromAdmin,
@@ -182,6 +185,7 @@ import {
   saveJurnal,
   saveLocalAdminPass,
   savePw,
+  saveRombelOptions,
   saveSpinnerPreset,
   saveStudentForm,
   selNilai,
@@ -338,7 +342,10 @@ function renderAuthGate() {
   const tabBtn = $('btn-open-full-tab');
   if (!gate) return;
 
-  const isAllowedIn = Boolean(sessionState.authReady && sessionState.user && sessionState.user.emailVerified);
+  const isAllowedIn = Boolean(
+    sessionState.authReady &&
+      ((sessionState.user && sessionState.user.emailVerified) || sessionState.directGuest)
+  );
   gate.classList.toggle('hidden', isAllowedIn);
   document.body.classList.toggle('auth-locked', !isAllowedIn);
 
@@ -355,7 +362,7 @@ function renderAuthGate() {
   try { inIframe = window.self !== window.top; } catch { inIframe = true; }
   if (helpEl && tabBtn && helpTxt) {
     if (inIframe && !isAllowedIn && sessionState.authReady) {
-      helpTxt.textContent = 'Jika jendela login Google gagal di dalam bingkai pratinjau, buka aplikasi ini di tab browser penuh.';
+      helpTxt.textContent = 'Jika jendela login Google gagal di dalam bingkai pratinjau, buka aplikasi ini di tab browser penuh atau pilih Opsi 2 untuk langsung menjelajah.';
       tabBtn.href = window.location.href;
       tabBtn.classList.remove('hidden');
       helpEl.classList.remove('hidden');
@@ -377,21 +384,26 @@ function renderAvatarChipHtml(user, size = 30) {
 function syncAccountUi() {
   const chip = $('btn-account-chip');
   const user = sessionState.user;
+  const isDirectGuest = Boolean(!user && sessionState.directGuest);
   const perms = sessionState.perms;
 
   if (chip) {
-    chip.classList.toggle('hidden', !user);
+    chip.classList.toggle('hidden', !user && !isDirectGuest);
     chip.dataset.role = perms.role;
     if (user) {
       if ($('acc-chip-ava')) $('acc-chip-ava').innerHTML = renderAvatarChipHtml(user, 28);
       if ($('acc-chip-name')) $('acc-chip-name').textContent = user.displayName || user.email;
       if ($('acc-chip-role')) $('acc-chip-role').textContent = perms.roleBadgeShort;
+    } else if (isDirectGuest) {
+      if ($('acc-chip-ava')) $('acc-chip-ava').innerHTML = '<span>🌿</span>';
+      if ($('acc-chip-name')) $('acc-chip-name').textContent = 'Penjelajah Gratis';
+      if ($('acc-chip-role')) $('acc-chip-role').textContent = 'Tanpa Gmail';
     }
   }
 
   const footerRoleTxt = $('footer-role-txt');
   if (footerRoleTxt) {
-    footerRoleTxt.textContent = user ? `${perms.roleBadgeShort}` : 'Akun Google';
+    footerRoleTxt.textContent = user ? `${perms.roleBadgeShort}` : isDirectGuest ? 'Penjelajah Gratis' : 'Akun Google';
   }
 
   const footerAdminBtn = $('footer-admin-btn');
@@ -449,22 +461,49 @@ export async function handleGoogleLogin() {
   }
 }
 
+export function enterDirectGuest() {
+  enterDirectGuestMode();
+  closeAdmin();
+  setConfig(mergeConfig(null));
+  syncDefaultThemeFromConfig(config.defaultTheme, true);
+  renderAuthGate();
+  syncAccountUi();
+  refreshPublic();
+  toast('Masuk sebagai Penjelajah Gratis (materi contoh).', 'ok');
+}
+
 export async function handleGoogleLogout() {
   closeModal('modal-account');
   closeModal('modal-access-locked');
   closeAdmin();
   try {
     await signOutGoogle();
-    toast('Anda keluar dari akun Google.');
+    renderAuthGate();
+    syncAccountUi();
+    toast('Anda keluar dari sesi akun.');
   } catch (e) {
     console.error(e);
     toast('Gagal keluar akun', 'err');
   }
 }
 
+export async function handleAccountSwitchOrLogout() {
+  closeModal('modal-account');
+  closeModal('modal-access-locked');
+  if (sessionState.directGuest && !sessionState.user) {
+    exitDirectGuestMode();
+    closeAdmin();
+    renderAuthGate();
+    syncAccountUi();
+    return;
+  }
+  await handleGoogleLogout();
+}
+
 export function openAccountModal() {
   const user = sessionState.user;
-  if (!user) {
+  const isDirectGuest = Boolean(!user && sessionState.directGuest);
+  if (!user && !isDirectGuest) {
     renderAuthGate();
     return;
   }
@@ -472,17 +511,29 @@ export function openAccountModal() {
   const roleDescMap = {
     owner: 'Bagian 1 · Akses penuh ke seluruh fitur, ekspor paket white-label, dan manajemen daftar Gmail berizin.',
     licensed: 'Bagian 2 · Dapat mengelola ruang kelas, mufrodat, soal, siswa, nilai, dan branding sekolah sendiri.',
-    free: 'Bagian 3 · Mode penjelajah gratis (read-only). Dapat membuka & mencoba seluruh materi contoh tanpa menambah atau mengubah data.'
+    free: isDirectGuest
+      ? 'Masuk langsung tanpa Gmail (mode contoh). Anda bebas mencoba seluruh Ruang Kelas, Mufrodat, Bioskop, Roda Acak, dan Desa Hikmah tanpa mengubah data.'
+      : 'Bagian 3 · Mode penjelajah gratis (read-only). Dapat membuka & mencoba seluruh materi contoh tanpa menambah atau mengubah data.'
   };
-  if ($('acc-modal-avatar')) $('acc-modal-avatar').innerHTML = renderAvatarChipHtml(user, 64);
-  if ($('acc-modal-name')) $('acc-modal-name').textContent = user.displayName || 'Pengguna Google';
-  if ($('acc-modal-email')) $('acc-modal-email').textContent = user.email;
+  if ($('acc-modal-avatar')) {
+    $('acc-modal-avatar').innerHTML = user ? renderAvatarChipHtml(user, 64) : '<span>🌿</span>';
+  }
+  if ($('acc-modal-name')) {
+    $('acc-modal-name').textContent = user ? user.displayName || 'Pengguna Google' : 'Penjelajah Gratis';
+  }
+  if ($('acc-modal-email')) {
+    $('acc-modal-email').textContent = user ? user.email : 'Masuk langsung tanpa Gmail (Mode Contoh)';
+  }
   const box = $('acc-modal-role-box');
   if (box) box.dataset.role = perms.role;
   if ($('acc-modal-role-title')) $('acc-modal-role-title').textContent = perms.roleLabel;
   if ($('acc-modal-role-desc')) $('acc-modal-role-desc').textContent = roleDescMap[perms.role] || '';
   const admBtn = $('acc-modal-admin-btn');
   if (admBtn) admBtn.classList.toggle('hidden', !perms.canOpenAdmin);
+  const logoutLbl = $('acc-modal-logout-lbl');
+  if (logoutLbl) {
+    logoutLbl.textContent = isDirectGuest ? 'Masuk dengan Google (Gmail)' : 'Ganti Akun / Keluar Google';
+  }
   openModal('modal-account');
 }
 
@@ -603,6 +654,7 @@ window.app = {
   delAdminBanner,
   saveAnn,
   savePw,
+  saveRombelOptions,
   setAdminJCls,
   previewClassroomFromAdmin,
   jSet,
@@ -613,6 +665,7 @@ window.app = {
   addMtg,
   delMtg,
   saveJurnal,
+  onStudentClassChange,
   setAdminSFilter,
   renderStudentTable,
   clearStudentForm,
@@ -662,6 +715,8 @@ window.app = {
   toggleAccessGrantStatus,
   quickGrantGmail,
   delAccessGrant,
+  enterDirectGuest,
+  handleAccountSwitchOrLogout,
   handleGoogleLogin,
   handleGoogleLogout,
   openAccountModal
@@ -730,6 +785,11 @@ window.app = {
         } else if (params.get('view') === 'game') {
           switchView('game', { autostart: false });
         }
+      } else if (sessionState.directGuest) {
+        closeAdmin();
+        setConfig(mergeConfig(null));
+        syncDefaultThemeFromConfig(config.defaultTheme, true);
+        refreshPublic();
       } else {
         closeAdmin();
         setConfig(mergeConfig(null));
@@ -740,7 +800,7 @@ window.app = {
     console.error(e);
     sessionState.authReady = true;
     const detail = e?.message ? ` (${e.message})` : '';
-    sessionState.authError = `Gagal menghubungkan ke layanan login Google${detail}. Muat ulang halaman.`;
+    sessionState.authError = `Layanan login Google belum dapat dihubungi${detail}. Anda masih bisa masuk langsung lewat Opsi 2.`;
     renderAuthGate();
   }
 })();

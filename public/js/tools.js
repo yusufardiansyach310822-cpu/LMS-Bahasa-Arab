@@ -10,6 +10,9 @@ import {
   formatGroupsForCopy,
   getMufrodatKey,
   getMufrodatMasteryStats,
+  getRombelListForClass,
+  matchesClassFilter,
+  normalizeRombel,
   num,
   safeUrl,
   splitGroups,
@@ -17,6 +20,7 @@ import {
 } from './logic.js';
 import {
   $,
+  DB,
   ar,
   authState,
   beep,
@@ -826,7 +830,46 @@ export function setSpinnerMode(mode) {
   loadSpinnerSource();
 }
 
-export function loadSpinnerSource() {
+function refreshSpinnerClassOptions() {
+  const sel = $('sp-source');
+  if (!sel) return;
+  const prev = sel.value || 'manual';
+  let html =
+    '<option value="manual">Ketik manual</option>' +
+    '<option value="7">Preset Kelas 7</option>' +
+    '<option value="8">Preset Kelas 8</option>' +
+    '<option value="9">Preset Kelas 9</option>';
+
+  const students = Object.values(authState.adminStudents || {});
+  if (students.length) {
+    const rombelKeys = new Set();
+    ['7', '8', '9'].forEach(c => {
+      getRombelListForClass(config, c).forEach(r => rombelKeys.add(`${c}|${r}`));
+    });
+    students.forEach(s => {
+      const c = ['7', '8', '9'].includes(String(s?.cls)) ? String(s.cls) : '';
+      const r = normalizeRombel(s?.rombel, c);
+      if (c && r) rombelKeys.add(`${c}|${r}`);
+    });
+    const sorted = [...rombelKeys].sort();
+    if (sorted.length) {
+      html +=
+        '<optgroup label="Data Santri per Rombel">' +
+        sorted
+          .map(k => {
+            const [c, r] = k.split('|');
+            const cnt = students.filter(s => matchesClassFilter(s, k)).length;
+            return `<option value="stu:${esc(k)}">Santri Kelas ${esc(c)}${esc(r)} (${cnt})</option>`;
+          })
+          .join('') +
+        '</optgroup>';
+    }
+  }
+  sel.innerHTML = html;
+  if (Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+}
+
+export async function loadSpinnerSource() {
   const inp = $('spinner-input-names');
   if (!inp) return;
 
@@ -835,8 +878,22 @@ export function loadSpinnerSource() {
     const list = filterMufrodatItems(config.mufrodat, { cls });
     inp.value = list.map(m => `${ar(m.arab)} (${m.text})`).join('\n');
   } else {
+    if (sessionState.perms?.canManageStudents && !Object.keys(authState.adminStudents || {}).length) {
+      try {
+        authState.adminStudents = await DB.listStudents();
+      } catch { /* ignore */ }
+    }
+    refreshSpinnerClassOptions();
     const s = $('sp-source')?.value || 'manual';
-    if (s !== 'manual') {
+    if (s.startsWith('stu:')) {
+      const filterKey = s.slice(4);
+      const names = Object.values(authState.adminStudents || {})
+        .filter(st => matchesClassFilter(st, filterKey))
+        .map(st => st.name)
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b));
+      inp.value = names.length ? names.join('\n') : DEFAULT_MANUAL_NAMES;
+    } else if (s !== 'manual') {
       inp.value = config.spinner[s] || DEFAULT_MANUAL_NAMES;
     } else if (!inp.value.trim() || inp.value.includes('(')) {
       inp.value = DEFAULT_MANUAL_NAMES;
@@ -852,7 +909,11 @@ export function resetSpinnerList() {
     const s = $('sp-source')?.value || 'manual';
     const inp = $('spinner-input-names');
     if (inp) {
-      inp.value = s !== 'manual' ? config.spinner[s] || DEFAULT_MANUAL_NAMES : DEFAULT_MANUAL_NAMES;
+      if (s.startsWith('stu:')) {
+        loadSpinnerSource();
+      } else {
+        inp.value = s !== 'manual' ? config.spinner[s] || DEFAULT_MANUAL_NAMES : DEFAULT_MANUAL_NAMES;
+      }
     }
     drawWheel();
   }
